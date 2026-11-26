@@ -2,7 +2,7 @@ import pytest
 from dbt.tests.adapter.utils.fixture_replace import models__test_replace_yml
 from dbt.tests.adapter.utils.test_replace import BaseReplace
 
-from tests.integration.adapter.helpers import migrate_yml
+from tests.integration.adapter.v2_compatibility import migrate_yml
 
 models__test_replace_sql = """
 select

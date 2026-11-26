@@ -1,7 +1,7 @@
 import pytest
 from dbt.tests.adapter.utils.test_last_day import BaseLastDay
 
-from tests.integration.adapter.helpers import MigratedTestArgs
+from tests.integration.adapter.v2_compatibility import MigratedTestArgs
 
 
 class TestLastDay(MigratedTestArgs, BaseLastDay):

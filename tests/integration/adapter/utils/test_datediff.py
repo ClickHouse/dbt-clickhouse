@@ -2,7 +2,7 @@ import pytest
 from dbt.tests.adapter.utils.fixture_datediff import models__test_datediff_yml
 from dbt.tests.adapter.utils.test_datediff import BaseDateDiff
 
-from tests.integration.adapter.helpers import migrate_yml
+from tests.integration.adapter.v2_compatibility import migrate_yml
 
 # Not testing null values (see discussion in test_dateadd.py
 seeds__data_datediff_csv = """first_date,second_date,datepart,result

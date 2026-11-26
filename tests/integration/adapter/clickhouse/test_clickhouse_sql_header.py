@@ -1,9 +1,7 @@
-import os
-
 import pytest
 from dbt.tests.util import run_dbt_and_capture
 
-IS_CORE_V2 = bool(os.environ.get('DBT_CH_TEST_CORE_V2_BINARY'))
+from tests.integration.adapter.v2_compatibility import is_dbt_v2
 
 my_model_sql_header_sql = """
 {{
@@ -27,7 +25,7 @@ class TestSQLHeader:
         }
 
     def test__sql_header(self, project):
-        if IS_CORE_V2:
+        if is_dbt_v2():
             # dbt core v2 splits the rendered SQL and runs the header as its own
             # statement, so the model builds instead of tripping the driver's
             # multi-statement guard.

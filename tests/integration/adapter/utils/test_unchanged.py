@@ -18,7 +18,7 @@ from dbt.tests.adapter.utils.test_right import BaseRight
 from dbt.tests.adapter.utils.test_safe_cast import BaseSafeCast
 from dbt.tests.adapter.utils.test_string_literal import BaseStringLiteral
 
-from tests.integration.adapter.helpers import MigratedTestArgs
+from tests.integration.adapter.v2_compatibility import MigratedTestArgs
 
 
 class TestAnyValue(MigratedTestArgs, BaseAnyValue):

@@ -6,7 +6,7 @@ from dbt.tests.adapter.utils.fixture_listagg import (
 from dbt.tests.adapter.utils.test_listagg import BaseListagg
 from dbt.tests.util import run_dbt
 
-from tests.integration.adapter.helpers import MigratedTestArgs, migrate_yml
+from tests.integration.adapter.v2_compatibility import MigratedTestArgs, migrate_yml
 
 models__test_listagg_custom_sql = """
 select

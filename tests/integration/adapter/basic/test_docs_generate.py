@@ -1,5 +1,3 @@
-import os
-
 import pytest
 from dbt.tests.adapter.basic.expected_catalog import base_expected_catalog, no_stats
 from dbt.tests.adapter.basic.test_docs_generate import (
@@ -10,13 +8,11 @@ from dbt.tests.adapter.basic.test_docs_generate import (
     verify_catalog,
 )
 
-from tests.integration.adapter.helpers import MigratedTestArgs
-
-IS_CORE_V2 = bool(os.environ.get('DBT_CH_TEST_CORE_V2_BINARY'))
+from tests.integration.adapter.v2_compatibility import MigratedTestArgs, is_dbt_v2
 
 # Python's agate reads the catalog's empty `table_owner` as null; dbt core v2 keeps
 # the empty string the ClickHouse catalog macro selects.
-CATALOG_OWNER = '' if IS_CORE_V2 else None
+CATALOG_OWNER = '' if is_dbt_v2() else None
 
 
 class QuoteColumnsPlusPrefix:
@@ -43,14 +39,14 @@ class TestBaseDocsGenerate(QuoteColumnsPlusPrefix, MigratedTestArgs, BaseDocsGen
     # `compile --write-catalog`, which knows no `--no-compile` and copies no docs-site
     # assets. Only the catalog itself is comparable across engines.
     def test_run_and_generate_no_compile(self, project, expected_catalog):
-        if IS_CORE_V2:
+        if is_dbt_v2():
             pytest.skip(
                 "dbt core v2 writes catalog.json only via `compile --write-catalog`, which has no `--no-compile`"
             )
         super().test_run_and_generate_no_compile(project, expected_catalog)
 
     def test_run_and_generate(self, project, expected_catalog):
-        if not IS_CORE_V2:
+        if not is_dbt_v2():
             super().test_run_and_generate(project, expected_catalog)
             return
         start_time = run_and_generate(project)

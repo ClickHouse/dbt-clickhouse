@@ -7,6 +7,8 @@ from dbt.tests.adapter.sample_mode.test_sample_mode import (
 )
 from dbt.tests.util import run_dbt
 
+from tests.integration.adapter.v2_compatibility import is_dbt_v2, skip_on_v2
+
 # input_model_sql overrided as the `-0` part at the end of `TIMESTAMP '2025-01-01 01:25:00-0'` is not compatible with CH
 input_model_sql = """
 {{ config(materialized='table', event_time='event_time') }}
@@ -17,7 +19,6 @@ UNION ALL
 select 3 as id, TIMESTAMP '2025-01-03 01:32:00' as event_time
 """
 
-IS_CORE_V2 = bool(os.environ.get('DBT_CH_TEST_CORE_V2_BINARY'))
 
 # freezegun only freezes the Python clock. The dbt core v2 binary computes a relative `--sample`
 # window from the real time, so its rows are placed relative to now() instead of on fixed dates.
@@ -40,7 +41,7 @@ class TestSampleMode(BaseSampleModeTest):
         """
         return input_model_sql
 
-    @pytest.mark.skipif(IS_CORE_V2, reason='covered by TestSampleModeRelativeWindow under v2')
+    @skip_on_v2('covered by TestSampleModeRelativeWindow under v2')
     def test_sample_mode(self, project) -> None:
         super().test_sample_mode(project)
 
@@ -61,7 +62,7 @@ class TestSampleMode(BaseSampleModeTest):
         )
 
 
-@pytest.mark.skipif(not IS_CORE_V2, reason='v2 variant of TestSampleMode::test_sample_mode')
+@pytest.mark.skipif(not is_dbt_v2(), reason='v2 variant of TestSampleMode::test_sample_mode')
 class TestSampleModeRelativeWindow(BaseSampleModeTest):
     @pytest.fixture(scope="class")
     def input_model_sql(self) -> str:

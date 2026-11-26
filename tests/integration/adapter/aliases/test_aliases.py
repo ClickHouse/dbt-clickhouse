@@ -14,7 +14,7 @@ from dbt.tests.adapter.aliases.test_aliases import (
 )
 from dbt.tests.util import relation_from_name, run_dbt
 
-from tests.integration.adapter.helpers import MigratedTestArgs, migrate_yml
+from tests.integration.adapter.v2_compatibility import MigratedTestArgs, migrate_yml
 
 MODELS__DISTRIBUTED_FOO_ALIAS_SQL = """
 

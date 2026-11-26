@@ -12,20 +12,18 @@ from dbt.tests.adapter.dbt_clone.test_dbt_clone import (
 from dbt.tests.util import run_dbt, run_dbt_and_capture
 from dbt_common.exceptions import DbtRuntimeError
 
-from tests.integration.adapter.helpers import MigratedTestArgs
-
-IS_CORE_V2 = bool(os.environ.get('DBT_CH_TEST_CORE_V2_BINARY'))
+from tests.integration.adapter.v2_compatibility import MigratedTestArgs, is_dbt_v2, skip_on_v2
 
 # dbt core v2's `clone` has no --resource-type flag; the resource_type: selector
 # narrows the selection to models the same way under both engines.
 MODELS_ONLY_ARGS = (
-    ["--select", "resource_type:model"] if IS_CORE_V2 else ["--resource-type", "model"]
+    ["--select", "resource_type:model"] if is_dbt_v2() else ["--resource-type", "model"]
 )
 
 # dbt core v2 words the missing-state error differently (dbt1007).
 NO_STATE_ERROR = (
     "Use --state or --defer-state to provide a state manifest for cloning"
-    if IS_CORE_V2
+    if is_dbt_v2()
     else "--state or --defer-state are required for deferral, but neither was provided"
 )
 
@@ -88,9 +86,8 @@ class TestBaseClonePossible(ClonePossible):
 @pytest.mark.skipif(
     os.environ.get('DBT_CH_TEST_CLUSTER', '').strip() == '', reason='Not on a cluster'
 )
-@pytest.mark.skipif(
-    IS_CORE_V2,
-    reason='dbt core v2 still ships the clone macro from before #816 (`CLONE AS ... ON CLUSTER`), '
+@skip_on_v2(
+    'dbt core v2 still ships the clone macro from before #816 (`CLONE AS ... ON CLUSTER`), '
     'which creates empty tables on a cluster and fails on Replicated databases. '
     'Unskip once the fix is ported to v2.',
 )
@@ -123,7 +120,7 @@ class TestCloneSameTargetAndState(MigratedTestArgs, BaseCloneSameTargetAndState)
         self.run_and_save_state(project.project_root)
         clone_args = ["clone", "--defer", "--state", "target"]
         results, output = run_dbt_and_capture(clone_args, expect_pass=False)
-        if IS_CORE_V2:
+        if is_dbt_v2():
             # dbt core v2 compares the --state path as typed with the canonical target
             # directory, so its WarnStateTargetEqual never fires for `--state target`.
             # The run still fails the way Python's does: the never-run snapshot is

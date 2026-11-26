@@ -2,7 +2,7 @@ import pytest
 from dbt.tests.adapter.utils.fixture_split_part import models__test_split_part_yml
 from dbt.tests.adapter.utils.test_split_part import BaseSplitPart
 
-from tests.integration.adapter.helpers import migrate_yml
+from tests.integration.adapter.v2_compatibility import migrate_yml
 
 models__test_split_part_sql = """
 with data as (

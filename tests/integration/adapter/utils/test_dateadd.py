@@ -1,7 +1,7 @@
 import pytest
 from dbt.tests.adapter.utils.test_dateadd import BaseDateAdd
 
-from tests.integration.adapter.helpers import MigratedTestArgs
+from tests.integration.adapter.v2_compatibility import MigratedTestArgs
 
 # We remove the null row from this test because (1) nullables work fine with Nullable ClickHouse types, but
 # (2) dealing with all the type conversions is ugly

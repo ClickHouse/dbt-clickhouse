@@ -1,14 +1,12 @@
-import os
-
 from dbt.tests.adapter.unit_testing.test_invalid_input import BaseUnitTestInvalidInput
 from dbt.tests.util import run_dbt, run_dbt_and_capture
 
-IS_CORE_V2 = bool(os.environ.get('DBT_CH_TEST_CORE_V2_BINARY'))
+from tests.integration.adapter.v2_compatibility import is_dbt_v2
 
 
 class TestInvalidInput(BaseUnitTestInvalidInput):
     def test_invalid_input(self, project):
-        if not IS_CORE_V2:
+        if not is_dbt_v2():
             super().test_invalid_input(project)
             return
 
