@@ -1,6 +1,7 @@
 ### Unreleased
 
 #### Bugs
+* A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
 * `persist_docs` comments on the target table of a refreshable materialized view with `catchup=False` are no longer lost when the view's initial refresh finishes after `dbt run` has added them ([#811](https://github.com/ClickHouse/dbt-clickhouse/pull/811)).
 
 ### Release [1.10.4], 2026-11-24
