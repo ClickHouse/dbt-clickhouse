@@ -1,8 +1,8 @@
 ### Unreleased
 
 #### Bugs
+* A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
 * Fix `dbt.datediff` failing on ClickHouse when an argument is a string literal such as `'2016-03-09'`, as in dbt's documented usage, and with it `dbt.date_spine` and `dbt.get_intervals_between` with string bounds. A string literal is now read as a `DateTime64(6)`; columns and other expressions are passed through unchanged ([#827](https://github.com/ClickHouse/dbt-clickhouse/pull/827)).
-
 
 ### Release [1.10.4], 2026-11-24
 
