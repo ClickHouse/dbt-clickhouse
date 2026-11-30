@@ -2,7 +2,7 @@
 
 #### Bugs
 * A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
-* Fix the `dbt.date(year, month, day)` cross-database macro failing on ClickHouse, which has no `to_date` function. It now renders `toDate('YYYY-MM-DD')`, or `toDate32(...)` for a date outside the `Date` range ([#825](https://github.com/ClickHouse/dbt-clickhouse/pull/825)).
+* Fix the `dbt.date(year, month, day)` cross-database macro failing on ClickHouse, which has no `to_date` function. It now renders `toDate('YYYY-MM-DD')`, or `toDate32(...)` for a date outside the `Date` range, and raises a compilation error for a date outside the `Date32` range ([#825](https://github.com/ClickHouse/dbt-clickhouse/pull/825)).
 
 ### Release [1.10.4], 2026-11-24
 

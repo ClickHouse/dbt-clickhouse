@@ -48,14 +48,20 @@
 {%- endmacro %}
 
 
-{#- `Date` covers 1970-01-01 to 2149-06-06 and clamps any other value to the nearest
-    bound without an error, so a date outside that range is a `Date32` instead -#}
+{#- `Date` covers 1970-01-01 to 2149-06-06 and `Date32` covers 1900-01-01 to 2299-12-31.
+    Both clamp a value outside their range to the nearest bound without an error, so a date
+    outside the `Date` range is a `Date32`, and a date outside the `Date32` range is an error -#}
 {%- macro clickhouse__date(year, month, day) -%}
     {%- set dt = modules.datetime.date(year, month, day) -%}
     {%- if modules.datetime.date(1970, 1, 1) <= dt and dt <= modules.datetime.date(2149, 6, 6) -%}
         toDate('{{ dt.isoformat() }}')
-    {%- else -%}
+    {%- elif modules.datetime.date(1900, 1, 1) <= dt and dt <= modules.datetime.date(2299, 12, 31) -%}
         toDate32('{{ dt.isoformat() }}')
+    {%- else -%}
+        {%- do exceptions.raise_compiler_error(
+            'dbt.date(' ~ year ~ ', ' ~ month ~ ', ' ~ day ~ ') is outside the range ClickHouse can store '
+            ~ 'in a Date32 (1900-01-01 to 2299-12-31), which would clamp it to the nearest bound.'
+        ) -%}
     {%- endif -%}
 {%- endmacro -%}
 
