@@ -6,8 +6,29 @@ from dbt.tests.adapter.basic.test_docs_generate import (
     ref_sources__schema_yml,
 )
 
+from tests.integration.adapter.v2_compatibility import MigratedTestArgs
 
-class TestBaseDocsGenerate(BaseDocsGenerate):
+
+class QuoteColumnsPlusPrefix:
+    """dbt core v2 only accepts dbt_project.yml seed configs in the `+key` form;
+    dbt-core accepts both."""
+
+    @pytest.fixture(scope="class")
+    def project_config_update(self, unique_schema):
+        alternate_schema = unique_schema + "_test"
+        return {
+            "asset-paths": ["assets", "invalid-asset-paths"],
+            "vars": {
+                "test_schema": unique_schema,
+                "alternate_schema": alternate_schema,
+            },
+            "seeds": {
+                "+quote_columns": True,
+            },
+        }
+
+
+class TestBaseDocsGenerate(QuoteColumnsPlusPrefix, MigratedTestArgs, BaseDocsGenerate):
     @pytest.fixture(scope="class")
     def expected_catalog(self, project, profile_user):
         return base_expected_catalog(
@@ -48,11 +69,12 @@ exposures:
     description: "{{ doc('notebook_info') }}"
     maturity: medium
     url: http://example.com/notebook/1
-    meta:
-      tool: 'my_tool'
-      languages:
-        - python
-    tags: ['my_department']
+    config:
+      meta:
+        tool: 'my_tool'
+        languages:
+          - python
+      tags: ['my_department']
 
 """
 
@@ -258,7 +280,7 @@ def expected_references_catalog(
     }
 
 
-class TestBaseDocsGenReferences(BaseDocsGenReferences):
+class TestBaseDocsGenReferences(QuoteColumnsPlusPrefix, BaseDocsGenReferences):
     @pytest.fixture(scope="class")
     def expected_catalog(self, project, profile_user):
         return expected_references_catalog(
