@@ -57,8 +57,7 @@ class ClickHouseRelation(BaseRelation):
     refreshable_append: bool = False
 
     def __post_init__(self):
-        if self.database != self.schema and self.database:
-            raise DbtRuntimeError(f'Cannot set database {self.database} in clickhouse!')
+        # The dbt schema is the ClickHouse database.
         self.path.database = ''
 
     def render(self) -> str:
