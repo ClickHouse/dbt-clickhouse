@@ -453,3 +453,16 @@ def test_http_columns_in_query_uses_server_type_names(mock_ch_client):
         'fmt': 'JSONCompactEachRowWithNamesAndTypes',
         'settings': {'join_use_nulls': 1},
     }
+
+
+def test_http_columns_in_query_ignores_additional_rows(mock_ch_client):
+    # LIMIT 0 queries might still append additional rows (e.g. WITH TOTALS in query
+    # before 25.3)
+    mock_ch_client.return_value.raw_query.return_value = (
+        b'["k","c"]\n["UInt8","UInt64"]\n\n[0,"10"]\n'
+    )
+    client = ChHttpClient(_lw_credentials(use_lw_deletes=False))
+
+    columns = client.columns_in_query('select 1')
+
+    assert [(c.name, c.data_type) for c in columns] == [('k', 'UInt8'), ('c', 'UInt64')]

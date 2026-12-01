@@ -47,7 +47,7 @@ class ChHttpClient(ChClientWrapper):
                 fmt='JSONCompactEachRowWithNamesAndTypes',
                 **kwargs,
             )
-            names, types = (json.loads(line) for line in header.splitlines())
+            names, types = (json.loads(line) for line in header.splitlines()[:2])
             return [
                 ClickHouseColumn.create(name, ch_type)
                 for name, ch_type in zip(names, types, strict=True)
