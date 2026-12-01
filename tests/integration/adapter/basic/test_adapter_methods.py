@@ -13,10 +13,9 @@ class TestBaseCaching(BaseAdapterMethod):
     pass
 
 
-# Exercise the same Jinja adapter method used by dbt packages. Both dbt Core 1.x
-# and dbt Core v2 dispatch the schema lookup to clickhouse__check_schema_exists.
+# Exercise the same Jinja adapter method used by dbt packages.
 assert_schema_exists_macro = """
-{% macro assert_schema_exists(database, schema, expected) %}
+{% macro assert_schema_exists(schema, expected, database=none) %}
   {% set exists = adapter.check_schema_exists(database, schema) %}
   {% if exists != expected %}
     {{ exceptions.raise_compiler_error(
@@ -31,16 +30,18 @@ class TestCheckSchemaExists:
     def macros(self):
         return {"assert_schema_exists.sql": assert_schema_exists_macro}
 
-    def test_check_schema_exists(self, project):
-        for schema, expected in (
-            (project.test_schema, True),
-            (f"{project.test_schema}_missing", False),
-        ):
-            args = json.dumps(
-                {
-                    "database": f"{project.test_schema}_logical_database",
-                    "schema": schema,
-                    "expected": expected,
-                }
-            )
-            run_dbt(["run-operation", "assert_schema_exists", "--args", args])
+    @pytest.mark.parametrize('database_case', ['matching', 'different', 'omitted', 'empty'])
+    @pytest.mark.parametrize('expected', [True, False], ids=['existing', 'missing'])
+    def test_check_schema_exists(self, project, database_case, expected):
+        existing_schema = project.test_schema
+        missing_schema = f'{existing_schema}_missing'
+        schema = existing_schema if expected else missing_schema
+        args = {"schema": schema, "expected": expected}
+        if database_case == 'matching':
+            args['database'] = schema
+        elif database_case == 'different':
+            args['database'] = missing_schema if expected else existing_schema
+        elif database_case == 'empty':
+            args['database'] = ''
+
+        run_dbt(["run-operation", "assert_schema_exists", "--args", json.dumps(args)])

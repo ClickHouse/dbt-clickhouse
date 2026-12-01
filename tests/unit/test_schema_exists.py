@@ -5,7 +5,7 @@ import pytest
 from dbt.adapters.clickhouse.impl import ClickHouseAdapter
 
 
-@pytest.mark.parametrize('database', [None, 'analytics', 'logical_database'])
+@pytest.mark.parametrize('database', [None, '', 'analytics', 'logical_database'])
 @pytest.mark.parametrize('count', [0, 1])
 def test_check_schema_exists_uses_clickhouse_schema(database, count):
     adapter = ClickHouseAdapter.__new__(ClickHouseAdapter)
@@ -17,3 +17,4 @@ def test_check_schema_exists_uses_clickhouse_schema(database, count):
     args, kwargs = adapter.execute_macro.call_args
     assert args == ('check_schema_exists',)
     assert kwargs['kwargs']['schema'] == 'analytics'
+    assert kwargs['kwargs']['information_schema'].database == ''
