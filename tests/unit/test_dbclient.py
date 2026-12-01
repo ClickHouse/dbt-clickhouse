@@ -434,3 +434,22 @@ def test_dedicated_pool_honors_env_proxy(mock_ch_client):
     assert isinstance(client._dedicated_pool, ProxyManager)
     assert str(client._dedicated_pool.proxy.url) == 'http://proxy.example:3128'
     client.close()
+
+
+def test_http_columns_in_query_uses_server_type_names(mock_ch_client):
+    mock_ch_client.return_value.raw_query.return_value = (
+        b'["id","tags"]\n["UInt64","Array(Tuple(id UInt64, name String))"]\n'
+    )
+    client = ChHttpClient(_lw_credentials(use_lw_deletes=False))
+
+    columns = client.columns_in_query('select 1', settings={'join_use_nulls': 1})
+
+    assert [(c.name, c.data_type) for c in columns] == [
+        ('id', 'UInt64'),
+        ('tags', 'Array(Tuple(id UInt64, name String))'),
+    ]
+    raw_query = mock_ch_client.return_value.raw_query
+    assert raw_query.call_args.kwargs == {
+        'fmt': 'JSONCompactEachRowWithNamesAndTypes',
+        'settings': {'join_use_nulls': 1},
+    }
