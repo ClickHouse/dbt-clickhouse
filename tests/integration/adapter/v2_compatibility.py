@@ -218,37 +218,6 @@ def migrate_project_config(project_config):
     }
 
 
-class MigratedTestArgs:
-    """Mixin for test classes inheriting yml fixtures from dbt-tests-adapter:
-    intercepts the parent's `models` fixture and migrates deprecated generic-test
-    yml forms. Put it first in the base list:
-
-        class TestDateAdd(MigratedTestArgs, BaseDateAdd): ...
-
-    A class that defines its own `models` fixture shadows this one: wrap the
-    yml strings with `migrate_yml(...)` there instead."""
-
-    def _migrated_files(self, fixture_name):
-        for klass in type(self).__mro__[1:]:
-            if klass is MigratedTestArgs:
-                continue  # skip our own fixture or we recurse
-            fixture_fn = klass.__dict__.get(fixture_name)
-            if fixture_fn is not None:
-                raw = getattr(fixture_fn, '__wrapped__', fixture_fn)
-                base = raw(self)
-                return {
-                    name: migrate_yml(content)
-                    if name.endswith(('.yml', '.yaml')) and isinstance(content, str)
-                    else content
-                    for name, content in base.items()
-                }
-        return {}
-
-    @pytest.fixture(scope="class")
-    def models(self):
-        return self._migrated_files('models')
-
-
 # ---------------------------------------------------------------------------
 # Subprocess replacement for dbt.tests.util.run_dbt (see the module docstring).
 # ---------------------------------------------------------------------------
@@ -478,7 +447,19 @@ def _dbt_core_v2_invoke(args):
     # (with compiled_code) from target/compiled so tests can assert on them.
     if not results and args and args[0] == 'compile':
         results = _dbt_core_v2_compile_results(project_root, start)
+    if results is None and args[:2] == ['source', 'freshness']:
+        results = _dbt_core_v2_freshness_results(project_root, start)
     return proc, output, results
+
+
+def _dbt_core_v2_freshness_results(project_root, start):
+    """`source freshness` reports through target/sources.json, not run_results.json."""
+    sources_path = Path(project_root) / 'target' / 'sources.json'
+    if not (sources_path.exists() and sources_path.stat().st_mtime >= start):
+        return None
+    with open(sources_path) as f:
+        sources = json.load(f)
+    return DbtCoreV2RunResults(DbtCoreV2Artifact(r) for r in sources.get('results', []))
 
 
 def _dbt_core_v2_ephemeral_node_ids(project_root):

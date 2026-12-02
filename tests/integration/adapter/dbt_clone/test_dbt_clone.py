@@ -12,7 +12,7 @@ from dbt.tests.adapter.dbt_clone.test_dbt_clone import (
 from dbt.tests.util import run_dbt, run_dbt_and_capture
 from dbt_common.exceptions import DbtRuntimeError
 
-from tests.integration.adapter.v2_compatibility import MigratedTestArgs, is_dbt_v2, skip_on_v2
+from tests.integration.adapter.v2_compatibility import is_dbt_v2, skip_on_v2
 
 # dbt core v2's `clone` has no --resource-type flag; the resource_type: selector
 # narrows the selection to models the same way under both engines.
@@ -61,7 +61,7 @@ def assert_cloned_data(project, other_schema):
         assert project.run_sql(f"select count() from {other_schema}.{name}", fetch="one")[0] == 2
 
 
-class ClonePossible(MigratedTestArgs, BaseClonePossible):
+class ClonePossible(BaseClonePossible):
     def test_can_clone_true(self, project, unique_schema, other_schema):
         project.create_test_schema(other_schema)
         self.run_and_save_state(project.project_root, with_snapshot=True)
@@ -106,7 +106,7 @@ class TestCloneReplicatedDatabase(TestCloneOnCluster):
         }
 
 
-class TestCloneNotPossible(MigratedTestArgs, BaseCloneNotPossible):
+class TestCloneNotPossible(BaseCloneNotPossible):
     def test_can_clone_false(self, project, unique_schema, other_schema):
         project.create_test_schema(other_schema)
         self.run_and_save_state(project.project_root, with_snapshot=True)
@@ -114,7 +114,7 @@ class TestCloneNotPossible(MigratedTestArgs, BaseCloneNotPossible):
         assert_cloned_data(project, other_schema)
 
 
-class TestCloneSameTargetAndState(MigratedTestArgs, BaseCloneSameTargetAndState):
+class TestCloneSameTargetAndState(BaseCloneSameTargetAndState):
     def test_clone_same_target_and_state(self, project, unique_schema, other_schema):
         project.create_test_schema(other_schema)
         self.run_and_save_state(project.project_root)

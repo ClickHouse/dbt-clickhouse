@@ -18,7 +18,10 @@ from dbt.tests.util import write_file
 from tests.integration.adapter.v2_compatibility import (
     migrate_project_config,
     migrate_project_files,
+    patch_run_dbt_for_v2,
 )
+
+patch_run_dbt_for_v2()
 
 
 # Same as the dbt-tests-adapter fixture, plus the `+` prefix on resource configs.
@@ -66,10 +69,6 @@ def project_files(
         ("functions", functions),
     ):
         write_project_files(project_root, dir_name, migrate_project_files(files))
-
-from tests.integration.adapter.v2_compatibility import patch_run_dbt_for_v2
-
-patch_run_dbt_for_v2()
 
 
 def _connection_settings():

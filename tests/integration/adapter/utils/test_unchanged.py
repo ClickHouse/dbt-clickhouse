@@ -18,34 +18,32 @@ from dbt.tests.adapter.utils.test_right import BaseRight
 from dbt.tests.adapter.utils.test_safe_cast import BaseSafeCast
 from dbt.tests.adapter.utils.test_string_literal import BaseStringLiteral
 
-from tests.integration.adapter.v2_compatibility import MigratedTestArgs
 
-
-class TestAnyValue(MigratedTestArgs, BaseAnyValue):
+class TestAnyValue(BaseAnyValue):
     pass
 
 
-class TestBaseBoolOr(MigratedTestArgs, BaseBoolOr):
+class TestBaseBoolOr(BaseBoolOr):
     pass
 
 
-class TestCastBoolToText(MigratedTestArgs, BaseCastBoolToText):
+class TestCastBoolToText(BaseCastBoolToText):
     pass
 
 
-class TestConcat(MigratedTestArgs, BaseConcat):
+class TestConcat(BaseConcat):
     pass
 
 
-class TestDateTrunc(MigratedTestArgs, BaseDateTrunc):
+class TestDateTrunc(BaseDateTrunc):
     pass
 
 
-class TestEscapeSingleQuotes(MigratedTestArgs, BaseEscapeSingleQuotesQuote):
+class TestEscapeSingleQuotes(BaseEscapeSingleQuotesQuote):
     pass
 
 
-class TestEscapeSingleQuotesBackslash(MigratedTestArgs, BaseEscapeSingleQuotesBackslash):
+class TestEscapeSingleQuotesBackslash(BaseEscapeSingleQuotesBackslash):
     pass
 
 
@@ -53,7 +51,7 @@ class TestExcept(BaseExcept):
     pass
 
 
-class TestHash(MigratedTestArgs, BaseHash):
+class TestHash(BaseHash):
     pass
 
 
@@ -61,23 +59,23 @@ class TestIntersect(BaseIntersect):
     pass
 
 
-class TestLength(MigratedTestArgs, BaseLength):
+class TestLength(BaseLength):
     pass
 
 
-class TestPosition(MigratedTestArgs, BasePosition):
+class TestPosition(BasePosition):
     pass
 
 
-class TestRight(MigratedTestArgs, BaseRight):
+class TestRight(BaseRight):
     pass
 
 
-class TestSafeCast(MigratedTestArgs, BaseSafeCast):
+class TestSafeCast(BaseSafeCast):
     pass
 
 
-class TestStringLiteral(MigratedTestArgs, BaseStringLiteral):
+class TestStringLiteral(BaseStringLiteral):
     pass
 
 

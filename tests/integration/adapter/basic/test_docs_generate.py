@@ -8,33 +8,14 @@ from dbt.tests.adapter.basic.test_docs_generate import (
     verify_catalog,
 )
 
-from tests.integration.adapter.v2_compatibility import MigratedTestArgs, is_dbt_v2
+from tests.integration.adapter.v2_compatibility import is_dbt_v2
 
 # Python's agate reads the catalog's empty `table_owner` as null; dbt core v2 keeps
 # the empty string the ClickHouse catalog macro selects.
 CATALOG_OWNER = '' if is_dbt_v2() else None
 
 
-class QuoteColumnsPlusPrefix:
-    """dbt core v2 only accepts dbt_project.yml seed configs in the `+key` form;
-    dbt-core accepts both."""
-
-    @pytest.fixture(scope="class")
-    def project_config_update(self, unique_schema):
-        alternate_schema = unique_schema + "_test"
-        return {
-            "asset-paths": ["assets", "invalid-asset-paths"],
-            "vars": {
-                "test_schema": unique_schema,
-                "alternate_schema": alternate_schema,
-            },
-            "seeds": {
-                "+quote_columns": True,
-            },
-        }
-
-
-class TestBaseDocsGenerate(QuoteColumnsPlusPrefix, MigratedTestArgs, BaseDocsGenerate):
+class TestBaseDocsGenerate(BaseDocsGenerate):
     # dbt core v2's `docs generate` writes no catalog.json; the harness maps it to
     # `compile --write-catalog`, which knows no `--no-compile` and copies no docs-site
     # assets. Only the catalog itself is comparable across engines.
@@ -303,7 +284,7 @@ def expected_references_catalog(
     }
 
 
-class TestBaseDocsGenReferences(QuoteColumnsPlusPrefix, BaseDocsGenReferences):
+class TestBaseDocsGenReferences(BaseDocsGenReferences):
     @pytest.fixture(scope="class")
     def expected_catalog(self, project, profile_user):
         return expected_references_catalog(
