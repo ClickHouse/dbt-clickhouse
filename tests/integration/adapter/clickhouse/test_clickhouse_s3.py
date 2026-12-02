@@ -5,11 +5,12 @@ from dbt.tests.util import run_dbt
 
 testing_s3 = os.environ.get('DBT_CH_TEST_INCLUDE_S3', '').lower() in ('1', 'true', 'yes')
 
-# NOTE: dbt core v2 hard-errors (dbt1060) on custom config keys, so the former
-# `taxi_s3: {structure: ...}` model-config blob now travels as an explicit
-# `structure=` macro argument (identical behavior in Python, which merges
-# explicit args over var/config anyway). The former `unique_id: trip_id` was a
-# fixture typo (`unique_key` was meant) with zero consumers — dropped.
+# dbt core v2 rejects custom model config keys (dbt1060), so `structure` is passed
+# as an explicit `clickhouse_s3source` argument instead of a `taxi_s3: {structure: ...}`
+# model config. Temporary workaround: once the macro can read the dictionary from
+# `config.meta` (https://github.com/ClickHouse/dbt-clickhouse/issues/839), these models
+# should set it there again so the model-level path is covered on both engines. The
+# former `unique_id: trip_id` was a typo for `unique_key` with no consumers and is dropped.
 schema_yaml = """
 version: 2
 
