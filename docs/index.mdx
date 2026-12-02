@@ -22,7 +22,7 @@ Within dbt, these models can be cross-referenced and layered to allow the constr
 dbt is compatible with ClickHouse through a [ClickHouse-supported adapter](https://github.com/ClickHouse/dbt-clickhouse).
 
 <Note>
-**dbt OSS, dbt v2 and the dbt platform.** ClickHouse now works with dbt OSS (Beta), dbt v2 (Beta) and the dbt platform (Private Beta; see [how to request access](/integrations/connectors/data-ingestion/etl-tools/dbt/dbt-core-v2-fusion-and-platform#request-access)). The integration is not production-ready yet. See the [dbt OSS, dbt v2 and dbt platform page](/integrations/connectors/data-ingestion/etl-tools/dbt/dbt-core-v2-fusion-and-platform) for the current status and known limitations. The rest of this documentation also applies to all of them, subject to the limitations listed in that page's parity table.
+**dbt OSS, dbt v2 and the dbt platform.** ClickHouse now works with dbt OSS, dbt v2 and the dbt platform, all in Beta. The integration is not production-ready yet. See the [dbt OSS, dbt v2 and dbt platform page](/integrations/connectors/data-ingestion/etl-tools/dbt/dbt-core-v2-fusion-and-platform) for the current status and known limitations. The rest of this documentation also applies to all of them, subject to the limitations listed in that page's parity table.
 </Note>
 
 ## Related pages {#related-pages}
@@ -44,6 +44,7 @@ List of supported features:
 - [x] Incremental materialization
 - [x] Microbatch incremental materialization
 - [x] Materialized View materializations (uses the `TO` form of MATERIALIZED VIEW, experimental)
+- [x] User-defined functions (SQL)
 - [x] Seeds
 - [x] Sources
 - [x] Docs generate
@@ -162,7 +163,11 @@ For deployment (i.e., the CD step), we recommend using the artifacts from your p
 
 #### Cloning models with `dbt clone` {#dbt-clone}
 
-Starting with dbt-clickhouse 1.10.1, the [`dbt clone`](https://docs.getdbt.com/reference/commands/clone) command uses ClickHouse's zero-copy `CREATE OR REPLACE TABLE ... CLONE AS ...` statement to clone models materialized as tables that use a MergeTree-family engine. This creates a copy of the table without duplicating the underlying data parts, making it a fast and cheap way to sync environments — for example, when setting up a development or [Slim CI](https://docs.getdbt.com/best-practices/best-practice-workflows#run-only-modified-models-to-test-changes-slim-ci) environment from production state.
+Starting with dbt-clickhouse 1.10.1, the [`dbt clone`](https://docs.getdbt.com/reference/commands/clone) command uses ClickHouse's zero-copy `CREATE OR REPLACE TABLE ... CLONE AS ...` statement to clone models materialized as tables that use a MergeTree-family engine. This creates a copy of the table without duplicating the underlying data parts, making it a fast and cheap way to sync environments - for example, when setting up a development or [Slim CI](https://docs.getdbt.com/best-practices/best-practice-workflows#run-only-modified-models-to-test-changes-slim-ci) environment from production state.
+
+`CLONE AS` can't run `ON CLUSTER` or in a `Replicated` database.
+Such tables are created with `CREATE OR REPLACE TABLE ... AS ...` and filled with `ALTER TABLE ... ATTACH PARTITION ALL FROM ...` instead, which also shares the data parts but isn't atomic.
+In a `Replicated` database, the data only reaches the other replicas for `Replicated*MergeTree` tables.
 
 Models that can't be cloned this way fall back to dbt's default behavior of creating a view pointing to the source relation:
 

@@ -48,11 +48,12 @@ exposures:
     description: "{{ doc('notebook_info') }}"
     maturity: medium
     url: http://example.com/notebook/1
-    meta:
-      tool: 'my_tool'
-      languages:
-        - python
-    tags: ['my_department']
+    config:
+      meta:
+        tool: 'my_tool'
+        languages:
+          - python
+      tags: ['my_department']
 
 """
 

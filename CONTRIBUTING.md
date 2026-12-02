@@ -87,7 +87,10 @@ Add a user-facing entry to the unreleased section at the top of [CHANGELOG.md](C
 * Add an optional `external_id` argument to `clickhouse_s3source()` for S3 role-based access ([#698](https://github.com/ClickHouse/dbt-clickhouse/pull/698)).
 ```
 
-* One or two sentences. Put it under **New Features**, **Improvements**, **Bugs**, or **Repository maintenance**.
+* One or two sentences. Put it under **Breaking Changes**, **New Features**, **Improvements**, **Bugs**, or **Repository maintenance**.
+* **Breaking Changes** comes first and lists anything that can make an existing project fail or behave differently after upgrading.
+  Say who is affected and what to change.
+  A fix that is also breaking gets an entry in both sections, each stating its own part.
 * Link the **pull request** at the end, not the issue.
 
 ## Updating the Documentation
