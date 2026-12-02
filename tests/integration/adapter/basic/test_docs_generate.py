@@ -7,26 +7,7 @@ from dbt.tests.adapter.basic.test_docs_generate import (
 )
 
 
-class QuoteColumnsPlusPrefix:
-    """dbt core v2 only accepts dbt_project.yml seed configs in the `+key` form;
-    dbt-core accepts both."""
-
-    @pytest.fixture(scope="class")
-    def project_config_update(self, unique_schema):
-        alternate_schema = unique_schema + "_test"
-        return {
-            "asset-paths": ["assets", "invalid-asset-paths"],
-            "vars": {
-                "test_schema": unique_schema,
-                "alternate_schema": alternate_schema,
-            },
-            "seeds": {
-                "+quote_columns": True,
-            },
-        }
-
-
-class TestBaseDocsGenerate(QuoteColumnsPlusPrefix, BaseDocsGenerate):
+class TestBaseDocsGenerate(BaseDocsGenerate):
     @pytest.fixture(scope="class")
     def expected_catalog(self, project, profile_user):
         return base_expected_catalog(
@@ -278,7 +259,7 @@ def expected_references_catalog(
     }
 
 
-class TestBaseDocsGenReferences(QuoteColumnsPlusPrefix, BaseDocsGenReferences):
+class TestBaseDocsGenReferences(BaseDocsGenReferences):
     @pytest.fixture(scope="class")
     def expected_catalog(self, project, profile_user):
         return expected_references_catalog(

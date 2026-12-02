@@ -125,3 +125,54 @@ def migrate_project_files(file_dict):
         else:
             out[name] = value
     return out
+
+
+# ---------------------------------------------------------------------------
+# Migration of unprefixed configs in dbt_project.yml.
+#
+# dbt core v2 only accepts resource configs in the `+key` form (unprefixed keys
+# are dbt1013 "custom keys must go under +meta"); Python dbt accepts both.
+# ---------------------------------------------------------------------------
+
+_RESOURCE_SECTIONS = (
+    'models',
+    'seeds',
+    'snapshots',
+    'sources',
+    'tests',
+    'data_tests',
+    'unit_tests',
+)
+# A dict value is a resource path unless its key is one of these dict-valued configs.
+_DICT_CONFIGS = {
+    'persist_docs',
+    'meta',
+    'column_types',
+    'grants',
+    'docs',
+    'contract',
+    'settings',
+    'query_settings',
+}
+
+
+def _prefix_configs(section):
+    out = {}
+    for key, value in section.items():
+        if key.startswith('+'):
+            out[key] = value
+        elif not isinstance(value, dict) or key in _DICT_CONFIGS:
+            out[f'+{key}'] = value
+        else:
+            out[key] = _prefix_configs(value)
+    return out
+
+
+def migrate_project_config(project_config):
+    """Add the `+` prefix to the resource configs of a dbt_project.yml dict."""
+    return {
+        key: _prefix_configs(value)
+        if key in _RESOURCE_SECTIONS and isinstance(value, dict)
+        else value
+        for key, value in project_config.items()
+    }

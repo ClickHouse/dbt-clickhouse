@@ -9,11 +9,32 @@ from subprocess import PIPE, Popen
 
 import pytest
 import requests
+import yaml
 from clickhouse_connect import get_client
 from clickhouse_connect.driver.exceptions import OperationalError
 from dbt.tests.fixtures.project import write_project_files
+from dbt.tests.util import write_file
 
-from tests.integration.adapter.v2_compatibility import migrate_project_files
+from tests.integration.adapter.v2_compatibility import (
+    migrate_project_config,
+    migrate_project_files,
+)
+
+
+# Same as the dbt-tests-adapter fixture, plus the `+` prefix on resource configs.
+@pytest.fixture(scope="class")
+def dbt_project_yml(project_root, project_config_update, vars_yml):
+    project_config = {
+        "name": "test",
+        "profile": "test",
+        "flags": {"send_anonymous_usage_stats": False},
+    }
+    if isinstance(project_config_update, str):
+        project_config_update = yaml.safe_load(project_config_update)
+    project_config.update(project_config_update or {})
+    project_config = migrate_project_config(project_config)
+    write_file(yaml.safe_dump(project_config), project_root, "dbt_project.yml")
+    return project_config
 
 
 # Overrides the dbt-tests-adapter fixture so every yml fixture, inherited or local, is

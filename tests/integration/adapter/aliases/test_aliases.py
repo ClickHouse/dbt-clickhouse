@@ -48,30 +48,7 @@ select {{ string_literal(this.name) }} as tablename
 """
 
 
-# dbt core v2 requires the canonical `+`-prefixed keys in dbt_project.yml
-# (unprefixed `alias:`/`schema:` are dbt1013 "custom keys must go under +meta");
-# the `+` form is equally valid under Python dbt, so these overrides keep both
-# engines green. Mirrors upstream fixtures with `+` prefixes added.
-class CanonicalAliasProjectConfig:
-    @pytest.fixture(scope="class")
-    def project_config_update(self):
-        return {
-            "config-version": 2,
-            "macro-paths": ["macros"],
-            "models": {
-                "test": {
-                    "alias_in_project": {
-                        "+alias": "project_alias",
-                    },
-                    "alias_in_project_with_override": {
-                        "+alias": "project_alias",
-                    },
-                }
-            },
-        }
-
-
-class TestAliases(CanonicalAliasProjectConfig, BaseAliases):
+class TestAliases(BaseAliases):
     pass
 
 
@@ -84,21 +61,10 @@ class TestSameAliasDifferentSchemas(BaseSameAliasDifferentSchemas):
 
 
 class TestSameAliasDifferentDatabases(BaseSameAliasDifferentDatabases):
-    @pytest.fixture(scope="class")
-    def project_config_update(self, unique_schema):
-        return {
-            "config-version": 2,
-            "macro-paths": ["macros"],
-            "models": {
-                "test": {
-                    "+alias": "duped_alias",
-                    "model_b": {"+schema": unique_schema + "_alt"},
-                },
-            },
-        }
+    pass
 
 
-class TestDistributedAliases(CanonicalAliasProjectConfig, BaseAliases):
+class TestDistributedAliases(BaseAliases):
     @pytest.fixture(scope="class")
     def models(self):
         return {
