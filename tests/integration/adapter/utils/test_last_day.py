@@ -1,10 +1,8 @@
 import pytest
 from dbt.tests.adapter.utils.test_last_day import BaseLastDay
 
-from tests.integration.adapter.v2_compatibility import MigratedTestArgs
 
-
-class TestLastDay(MigratedTestArgs, BaseLastDay):
+class TestLastDay(BaseLastDay):
     @pytest.fixture(scope="class")
     def project_config_update(self):
         return {

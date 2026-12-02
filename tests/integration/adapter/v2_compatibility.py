@@ -5,7 +5,6 @@ parse errors. The helpers here rewrite inherited fixtures into the forms both en
 accept, so the same tests run on either one.
 """
 
-import pytest
 import yaml
 
 # ---------------------------------------------------------------------------
@@ -97,7 +96,12 @@ def migrate_yml(yml_str):
     """Rewrite deprecated yml (top-level generic-test args, node-level
     docs/meta/tags) into the modern `arguments:` / `config:` form. No-op if
     nothing to migrate."""
-    doc = yaml.safe_load(yml_str)
+    try:
+        doc = yaml.safe_load(yml_str)
+    except yaml.YAMLError:
+        # Not every yml fixture is valid yml, e.g. the unit_testing types schema.yml is a
+        # `str.format` template that the test fills in and rewrites itself.
+        return yml_str
     if not isinstance(doc, dict):
         return yml_str
     changed = False
@@ -110,27 +114,14 @@ def migrate_yml(yml_str):
     return yaml.safe_dump(doc) if changed else yml_str
 
 
-class MigratedTestArgs:
-    """Mixin for test classes inheriting yml fixtures from dbt-tests-adapter:
-    intercepts the parent's `models` fixture and migrates deprecated generic-test
-    yml forms. Put it first in the base list:
-
-        class TestDateAdd(MigratedTestArgs, BaseDateAdd): ...
-
-    A class that defines its own `models` fixture shadows this one: wrap the
-    yml strings with `migrate_yml(...)` there instead."""
-
-    @pytest.fixture(scope="class")
-    def models(self):
-        for klass in type(self).__mro__[1:]:
-            fixture_fn = klass.__dict__.get('models')
-            if fixture_fn is None or klass is MigratedTestArgs:
-                continue
-            raw = getattr(fixture_fn, '__wrapped__', fixture_fn)
-            return {
-                name: migrate_yml(content)
-                if name.endswith(('.yml', '.yaml')) and isinstance(content, str)
-                else content
-                for name, content in raw(self).items()
-            }
-        return {}
+def migrate_project_files(file_dict):
+    """Apply `migrate_yml` to every yml file of a (possibly nested) fixture dict."""
+    out = {}
+    for name, value in file_dict.items():
+        if name.endswith(('.yml', '.yaml')):
+            out[name] = migrate_yml(value if isinstance(value, str) else yaml.safe_dump(value))
+        elif isinstance(value, dict):
+            out[name] = migrate_project_files(value)
+        else:
+            out[name] = value
+    return out

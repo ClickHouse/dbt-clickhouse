@@ -14,8 +14,6 @@ from dbt.tests.adapter.aliases.test_aliases import (
 )
 from dbt.tests.util import relation_from_name, run_dbt
 
-from tests.integration.adapter.v2_compatibility import MigratedTestArgs, migrate_yml
-
 MODELS__DISTRIBUTED_FOO_ALIAS_SQL = """
 
 {{
@@ -73,7 +71,7 @@ class CanonicalAliasProjectConfig:
         }
 
 
-class TestAliases(MigratedTestArgs, CanonicalAliasProjectConfig, BaseAliases):
+class TestAliases(CanonicalAliasProjectConfig, BaseAliases):
     pass
 
 
@@ -81,11 +79,11 @@ class TestAliasErrors(BaseAliasErrors):
     pass
 
 
-class TestSameAliasDifferentSchemas(MigratedTestArgs, BaseSameAliasDifferentSchemas):
+class TestSameAliasDifferentSchemas(BaseSameAliasDifferentSchemas):
     pass
 
 
-class TestSameAliasDifferentDatabases(MigratedTestArgs, BaseSameAliasDifferentDatabases):
+class TestSameAliasDifferentDatabases(BaseSameAliasDifferentDatabases):
     @pytest.fixture(scope="class")
     def project_config_update(self, unique_schema):
         return {
@@ -104,7 +102,7 @@ class TestDistributedAliases(CanonicalAliasProjectConfig, BaseAliases):
     @pytest.fixture(scope="class")
     def models(self):
         return {
-            "schema.yml": migrate_yml(MODELS__SCHEMA_YML),
+            "schema.yml": MODELS__SCHEMA_YML,
             "foo_alias.sql": MODELS__DISTRIBUTED_FOO_ALIAS_SQL,
             "alias_in_project.sql": MODELS__ALIAS_IN_PROJECT_SQL,
             "alias_in_project_with_override.sql": MODELS__ALIAS_IN_PROJECT_WITH_OVERRIDE_SQL,

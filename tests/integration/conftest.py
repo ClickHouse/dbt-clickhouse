@@ -11,6 +11,40 @@ import pytest
 import requests
 from clickhouse_connect import get_client
 from clickhouse_connect.driver.exceptions import OperationalError
+from dbt.tests.fixtures.project import write_project_files
+
+from tests.integration.adapter.v2_compatibility import migrate_project_files
+
+
+# Overrides the dbt-tests-adapter fixture so every yml fixture, inherited or local, is
+# migrated to the forms dbt Core v2 accepts. Files a test writes itself are not covered.
+@pytest.fixture(scope="class")
+def project_files(
+    project_root,
+    models,
+    macros,
+    snapshots,
+    properties,
+    seeds,
+    tests,
+    analyses,
+    functions,
+    selectors_yml,
+    dependencies_yml,
+    packages_yml,
+    vars_yml,
+    dbt_project_yml,
+):
+    for dir_name, files in (
+        ("models", {**models, **properties}),
+        ("macros", macros),
+        ("snapshots", snapshots),
+        ("seeds", seeds),
+        ("tests", tests),
+        ("analyses", analyses),
+        ("functions", functions),
+    ):
+        write_project_files(project_root, dir_name, migrate_project_files(files))
 
 
 def _connection_settings():

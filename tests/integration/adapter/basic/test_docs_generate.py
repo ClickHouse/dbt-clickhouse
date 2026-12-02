@@ -6,8 +6,6 @@ from dbt.tests.adapter.basic.test_docs_generate import (
     ref_sources__schema_yml,
 )
 
-from tests.integration.adapter.v2_compatibility import MigratedTestArgs
-
 
 class QuoteColumnsPlusPrefix:
     """dbt core v2 only accepts dbt_project.yml seed configs in the `+key` form;
@@ -28,7 +26,7 @@ class QuoteColumnsPlusPrefix:
         }
 
 
-class TestBaseDocsGenerate(QuoteColumnsPlusPrefix, MigratedTestArgs, BaseDocsGenerate):
+class TestBaseDocsGenerate(QuoteColumnsPlusPrefix, BaseDocsGenerate):
     @pytest.fixture(scope="class")
     def expected_catalog(self, project, profile_user):
         return base_expected_catalog(
