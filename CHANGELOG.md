@@ -3,6 +3,7 @@
 #### Bugs
 * Restore schema existence checks when a dbt package passes a logical database name that differs from the ClickHouse schema ([#834](https://github.com/ClickHouse/dbt-clickhouse/pull/834)).
 * A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
+* Snapshots no longer duplicate rows after an interrupted run. A `<snapshot>__snapshot_upsert` table left behind by a failed run is now dropped before it is recreated, instead of being reused with its old rows ([#806](https://github.com/ClickHouse/dbt-clickhouse/pull/806)).
 
 ### Release [1.10.4], 2026-11-24
 
