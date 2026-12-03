@@ -3,6 +3,7 @@
 #### Bugs
 * Restore schema existence checks when a dbt package passes a logical database name that differs from the ClickHouse schema ([#834](https://github.com/ClickHouse/dbt-clickhouse/pull/834)).
 * A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
+* The `delete+insert`, `microbatch` and `insert_overwrite` incremental strategies now drop their `<model>__dbt_new_data_<invocation_id>` staging table when the run fails after creating it, instead of leaving one orphaned table per failed run. The original error is still reported ([#770](https://github.com/ClickHouse/dbt-clickhouse/pull/770)).
 
 ### Release [1.10.4], 2026-11-24
 
