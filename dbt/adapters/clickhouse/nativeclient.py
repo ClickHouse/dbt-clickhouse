@@ -36,7 +36,7 @@ class ChNativeClient(ChClientWrapper):
     def columns_in_query(self, sql: str, **kwargs) -> List[ClickHouseColumn]:
         try:
             _, columns = self._client.execute(
-                f"SELECT * FROM ( \n{sql} \n) LIMIT 0",
+                f"SELECT * FROM ( \n{sql} \n) WHERE false LIMIT 0",
                 with_column_types=True,
                 **kwargs,
             )
