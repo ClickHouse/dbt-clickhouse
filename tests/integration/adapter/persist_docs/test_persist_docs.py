@@ -6,6 +6,9 @@ from dbt.tests.adapter.persist_docs.test_persist_docs import (
     BasePersistDocsQuotedColumnCaseSensitive,
     BasePersistDocsQuotedDescriptionNotAppliedOnMismatch,
 )
+from dbt.tests.util import run_dbt_and_capture
+
+from tests.integration.adapter.v2_compatibility import is_dbt_v2
 
 
 class TestPersistDocs(BasePersistDocs):
@@ -17,7 +20,16 @@ class TestPersistDocsColumnMissing(BasePersistDocsColumnMissing):
 
 
 class TestPersistDocsAllColumnsMissing(BasePersistDocsAllColumnsMissing):
-    pass
+    def test_all_columns_missing_does_not_crash(self, project):
+        if not is_dbt_v2():
+            return super().test_all_columns_missing_does_not_crash(project)
+
+        # dbt core v2 reports a model that emitted a warning as `warn`, dbt-core as `success`.
+        results, logs = run_dbt_and_capture(["run"])
+        assert len(results) == 1
+        assert results[0].status == "warn"
+        assert "bogus_col_one" in logs
+        assert "bogus_col_two" in logs
 
 
 class TestPersistDocsQuotedColumnCaseSensitive(BasePersistDocsQuotedColumnCaseSensitive):
