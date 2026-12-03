@@ -3,6 +3,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 from dbt.adapters.clickhouse.credentials import ClickHouseCredentials
 from dbt.adapters.clickhouse.nativeclient import ChNativeClient
+from dbt_common.exceptions import DbtRuntimeError
 
 
 def _credentials(**kwargs):
@@ -14,6 +15,19 @@ def _credentials(**kwargs):
         schema='default',
         **kwargs,
     )
+
+
+@pytest.mark.parametrize('database', [None, '', 'analytics'])
+def test_profile_normalizes_database(database):
+    credentials = ClickHouseCredentials.from_dict({'schema': 'analytics', 'database': database})
+
+    assert credentials.database == ''
+    assert credentials.schema == 'analytics'
+
+
+def test_profile_rejects_different_database():
+    with pytest.raises(DbtRuntimeError, match='database must be omitted or have the same value'):
+        ClickHouseCredentials.from_dict({'schema': 'analytics', 'database': 'logical_database'})
 
 
 @pytest.mark.parametrize('tcp_keepalive', [False, True, [60, 30, 3]])
