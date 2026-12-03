@@ -28,9 +28,20 @@ NO_STATE_ERROR = (
 )
 
 
+def table_uuids(project, schema):
+    return dict(
+        project.run_sql(
+            f"select name, uuid from system.tables where database = '{schema}'", fetch="all"
+        )
+    )
+
+
 def run_clone_scenario(project, other_schema, expected_relation_types):
     """The upstream BaseClonePossible / BaseCloneNotPossible scenario, with the
-    models-only step expressed through MODELS_ONLY_ARGS."""
+    models-only step expressed through MODELS_ONLY_ARGS. The no-op steps are checked in
+    the database (a relation that keeps its uuid was not rebuilt) rather than through the
+    result messages: Python reports "No-op" for them, dbt core v2 reports "Succeeded"
+    like for any other clone result."""
     clone_args = ["clone", "--state", "state", "--target", "otherschema"]
 
     results = run_dbt(clone_args)
@@ -40,20 +51,23 @@ def run_clone_scenario(project, other_schema, expected_relation_types):
         database=project.database, schema=other_schema
     )
     assert Counter(r.type for r in schema_relations) == expected_relation_types
+    uuids = table_uuids(project, other_schema)
 
     # objects already exist, so this is a no-op
     results = run_dbt(clone_args)
     assert len(results) == 4
-    assert all("no-op" in r.message.lower() for r in results)
+    assert table_uuids(project, other_schema) == uuids
 
     # recreate all objects
     results = run_dbt([*clone_args, "--full-refresh"])
     assert len(results) == 4
+    rebuilt = table_uuids(project, other_schema)
+    assert set(rebuilt.values()).isdisjoint(uuids.values())
 
     # select only models this time
     results = run_dbt([*clone_args, *MODELS_ONLY_ARGS])
     assert len(results) == 2
-    assert all("no-op" in r.message.lower() for r in results)
+    assert table_uuids(project, other_schema) == rebuilt
 
 
 def assert_cloned_data(project, other_schema):

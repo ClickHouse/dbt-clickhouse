@@ -26,21 +26,24 @@ capture (run_dbt_and_capture returns the binary's stdout+stderr instead).
 
 import json
 import os
+import shutil
 import subprocess
 import sys
-import time
+import tempfile
 from pathlib import Path
 
 import pytest
 import yaml
 
-
-def _dbt_v2_binary():
-    return os.environ.get('DBT_CH_TEST_CORE_V2_BINARY', '')
+_DBT_V2_BINARY = os.environ.get('DBT_CH_TEST_CORE_V2_BINARY', '')
+if _DBT_V2_BINARY:
+    # Resolved at import, while the checkout is still the working directory: the project
+    # fixture chdirs into the generated project, where a relative path would stop resolving.
+    _DBT_V2_BINARY = os.path.abspath(shutil.which(_DBT_V2_BINARY) or _DBT_V2_BINARY)
 
 
 def is_dbt_v2():
-    return bool(_dbt_v2_binary())
+    return bool(_DBT_V2_BINARY)
 
 
 def skip_on_v2(reason):
@@ -294,10 +297,12 @@ def _dbt_core_v2_compile_results(project_root, start):
         manifest = json.load(f)
     results = []
     for uid, data in sorted(manifest.get('nodes', {}).items()):
-        package = data.get('package_name') or ''
-        original = data.get('original_file_path') or ''
-        compiled_path = Path(project_root) / 'target' / 'compiled' / package / original
-        if not (original and compiled_path.exists() and compiled_path.stat().st_mtime >= start):
+        # Relative to the project root; null for nodes without compiled SQL (seeds).
+        compiled = data.get('compiled_path')
+        if not compiled:
+            continue
+        compiled_path = Path(project_root) / compiled
+        if not (compiled_path.is_file() and compiled_path.stat().st_mtime >= start):
             continue
         with open(compiled_path) as f:
             compiled_code = f.read()
@@ -395,28 +400,66 @@ def _dbt_core_v2_mocked_event_time_end():
     return None
 
 
+# Global flags that take a value and that tests put before the command, as in
+# ["--log-level", "debug", "run"]. Every other leading flag is a switch such as --debug.
+_VALUED_GLOBAL_FLAGS = {
+    '--defer-state',
+    '--indirect-selection',
+    '--log-file-max-bytes',
+    '--log-format',
+    '--log-format-file',
+    '--log-level',
+    '--log-level-file',
+    '--log-path',
+    '--maximum-seed-size-mib',
+    '--partial-parse-file-path',
+    '--printer-width',
+    '--profile',
+    '--record-timing-info',
+    '--state',
+    '--target',
+    '--warn-error-options',
+}
+
+
+def _dbt_core_v2_command_index(args):
+    """Position of the dbt command in args, past any leading global flags."""
+    i = 0
+    while i < len(args) and args[i].startswith('-'):
+        i += 2 if args[i] in _VALUED_GLOBAL_FLAGS else 1
+    return i
+
+
+def _dbt_core_v2_clock():
+    # freezegun (sample_mode) freezes time.time() but not the filesystem clock that stamps
+    # the subprocess's artifacts, so the start time is read from a file written right now.
+    with tempfile.NamedTemporaryFile() as marker:
+        return os.fstat(marker.fileno()).st_mtime
+
+
 def _dbt_core_v2_invoke(args):
     # Python's dbtRunner tolerates non-string args (e.g. --limit 5); subprocess doesn't.
     args = [str(a) for a in args]
+    at = _dbt_core_v2_command_index(args)
+    command = args[at] if at < len(args) else ''
+    subcommand = args[at + 1] if at + 1 < len(args) else ''
     # dbt core v2's `docs generate` builds the static docs site from the parquet index and
     # writes no catalog.json; `compile --write-catalog` is the command that produces the
     # catalog.json Python's docs generate returned as a CatalogArtifact.
-    is_docs_generate = args[:2] == ['docs', 'generate']
+    is_docs_generate = (command, subcommand) == ('docs', 'generate')
     if is_docs_generate:
-        args = ['compile', '--write-catalog'] + args[2:]
+        args[at : at + 2] = ['compile', '--write-catalog']
     print(f"\n\nInvoking dbt core v2 with {args}")
-    start = time.time()
+    start = _dbt_core_v2_clock()
     project_root = os.getcwd()
     invoke_args = list(args)
-    if (
-        invoke_args
-        and invoke_args[0] in ('run', 'build')
-        and not any(a.startswith('--event-time-end') for a in invoke_args)
+    if command in ('run', 'build') and not any(
+        a.startswith('--event-time-end') for a in invoke_args
     ):
         mocked_end = _dbt_core_v2_mocked_event_time_end()
         if mocked_end is not None:
             invoke_args += ['--event-time-end', mocked_end.strftime('%Y-%m-%d %H:%M:%S')]
-    proc = subprocess.run([_dbt_v2_binary()] + invoke_args, capture_output=True, text=True)
+    proc = subprocess.run([_DBT_V2_BINARY] + invoke_args, capture_output=True, text=True)
     output = proc.stdout + proc.stderr
     print(output)
     if is_docs_generate:
@@ -431,23 +474,16 @@ def _dbt_core_v2_invoke(args):
         # ephemeral nodes entirely (tests assert on result counts). Filter them
         # here to match the Python artifact shape.
         ephemeral_ids = _dbt_core_v2_ephemeral_node_ids(project_root)
-        entries = [
-            r for r in run_results.get('results', []) if r.get('unique_id') not in ephemeral_ids
-        ]
-        # Python's CloneRunner reports "No-op" for clone targets that already
-        # exist (the clone materialization returns without running a `main`
-        # statement). v2 reports its generic success message. The artifact
-        # still discriminates the case: no adapter response was stored.
-        if args and args[0] == 'clone':
-            for r in entries:
-                if r.get('status') == 'success' and not r.get('adapter_response'):
-                    r['message'] = 'No-op'
-        results = DbtCoreV2RunResults(DbtCoreV2RunResult(r, project_root) for r in entries)
+        results = DbtCoreV2RunResults(
+            DbtCoreV2RunResult(r, project_root)
+            for r in run_results.get('results', [])
+            if r.get('unique_id') not in ephemeral_ids
+        )
     # v2 `compile` writes an empty results array; synthesize per-node results
     # (with compiled_code) from target/compiled so tests can assert on them.
-    if not results and args and args[0] == 'compile':
+    if not results and command == 'compile':
         results = _dbt_core_v2_compile_results(project_root, start)
-    if results is None and args[:2] == ['source', 'freshness']:
+    if results is None and (command, subcommand) == ('source', 'freshness'):
         results = _dbt_core_v2_freshness_results(project_root, start)
     return proc, output, results
 
