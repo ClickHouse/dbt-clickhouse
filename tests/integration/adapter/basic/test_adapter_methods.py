@@ -7,15 +7,10 @@ from dbt.tests.util import run_dbt
 
 
 class SerializedAdapterMethod(BaseAdapterMethod):
-    # BaseAdapterMethod's model drops and recreates its own schema (a ClickHouse
-    # database) mid-run. dbt core v2 renders nodes in parallel without waiting
-    # for ref-dependencies, so the test node's get_columns_in_relation(ref('model'))
-    # can execute inside the drop window, and with the connection default
-    # database set (new ADBC driver) every request in that window fails with
-    # UNKNOWN_DATABASE. Profile threads=1 does not bound v2's render parallelism
-    # (verified: the race still fires); DBT_NO_PARALLEL pins the v2 runtime to a
-    # single worker, which does. Python dbt ignores the variable. Remove once
-    # v2 renders in DAG order.
+    # dbt core v2's `compile` races this test's render against the model's, see
+    # https://github.com/dbt-labs/dbt/issues/17414. DBT_NO_PARALLEL pins v2 to a single
+    # worker (profile threads=1 does not); Python dbt ignores the variable. Remove once
+    # the issue is fixed.
     @pytest.fixture(scope="class", autouse=True)
     def serialize_dbt_core_v2(self):
         old = os.environ.get("DBT_NO_PARALLEL")
