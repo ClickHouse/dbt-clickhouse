@@ -1,9 +1,13 @@
 ### Unreleased
 
+#### Breaking Changes
+* `dbt.length`, `dbt.position` and `dbt.right` return different results for strings with non-ASCII characters, which they now count as one character each instead of by their UTF-8 bytes. Models that relied on byte counts should call ClickHouse's `length`, `position` or `right` directly ([#845](https://github.com/ClickHouse/dbt-clickhouse/pull/845)).
+
 #### Improvements
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
 
 #### Bugs
+* `dbt.length`, `dbt.position` and `dbt.right` now count characters, as dbt defines them, instead of bytes, so they no longer return wrong lengths and positions, or cut a character in half, on strings with non-ASCII characters ([#845](https://github.com/ClickHouse/dbt-clickhouse/pull/845)).
 * Restore schema existence checks when a dbt package passes a logical database name that differs from the ClickHouse schema ([#834](https://github.com/ClickHouse/dbt-clickhouse/pull/834)).
 * A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
 * Column-level `codec` and `ttl` of models with an enforced contract are now applied to the `_local` table of distributed models on create and rebuild. For all models, `on_schema_change` now also applies them when adding or modifying a column, and no longer applies `codec` without an enforced contract, matching the documented requirement ([#741](https://github.com/ClickHouse/dbt-clickhouse/pull/741)).
