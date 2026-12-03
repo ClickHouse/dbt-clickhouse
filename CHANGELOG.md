@@ -1,5 +1,8 @@
 ### Unreleased
 
+#### Improvements
+* Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#TBD](https://github.com/ClickHouse/dbt-clickhouse/pull/TBD)).
+
 #### Bugs
 * Restore schema existence checks when a dbt package passes a logical database name that differs from the ClickHouse schema ([#834](https://github.com/ClickHouse/dbt-clickhouse/pull/834)).
 * A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
