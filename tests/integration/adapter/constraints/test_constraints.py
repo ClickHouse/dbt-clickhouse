@@ -70,6 +70,11 @@ class ClickHouseContractColumnsEqual:
             ["['a','b','c']", "Array(String)", "Array(String)"],
             ["[1::Int32,2::Int32,3::Int32]", "Array(Int32)", "Array(Int32)"],
             ["'1'::Float64", "Float64", "Float64"],
+            [
+                "CAST((1, 'a'), 'Tuple(id UInt64, name String)')",
+                "Tuple(id UInt64, name String)",
+                "Tuple(id UInt64, name String)",
+            ],
         ]
 
     def test__contract_wrong_column_order(self, project):
