@@ -96,6 +96,15 @@ def test_create_from_renders(resource_type, kwargs, rendered):
     assert relation.render() == rendered
 
 
+def test_create_discards_logical_database():
+    relation = ClickHouseRelation.create(
+        database='logical_database', schema='analytics', identifier='events'
+    )
+
+    assert relation.database == ''
+    assert relation.render() == '`analytics`.`events`'
+
+
 @pytest.mark.parametrize(
     'start,end,expected',
     [
