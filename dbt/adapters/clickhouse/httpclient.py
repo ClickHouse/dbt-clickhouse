@@ -40,7 +40,7 @@ class ChHttpClient(ChClientWrapper):
     def columns_in_query(self, sql: str, **kwargs) -> List[ClickHouseColumn]:
         try:
             query_result = self._client.query(
-                f"SELECT * FROM ( \n{sql} \n) LIMIT 0",
+                f"SELECT * FROM ( \n{sql} \n) WHERE false LIMIT 0",
                 **kwargs,
             )
             return [
