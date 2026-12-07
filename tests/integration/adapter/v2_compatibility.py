@@ -20,8 +20,10 @@ Results are re-hydrated from target/run_results.json into DbtCoreV2RunResult
 objects (.status / .message / .unique_id, plus a lazy .node hydrated from
 target/manifest.json into dbt's real Python node classes). get_manifest() is
 patched to hydrate dbt core v2's manifest.json the same way (v2 never writes
-partial_parse.msgpack). Out of scope: dbt event callbacks and Python-format log
-capture (run_dbt_and_capture returns the binary's stdout+stderr instead).
+partial_parse.msgpack). Out of scope: dbt event callbacks (a test that passes
+`callbacks=` fails on v2 until it asserts on artifacts or output, or is marked
+skip_on_v2) and Python-format log capture (run_dbt_and_capture returns the binary's
+stdout+stderr instead).
 """
 
 import json
@@ -517,6 +519,13 @@ def _dbt_core_v2_ephemeral_node_ids(project_root):
 def _dbt_core_v2_run_dbt(args=None, expect_pass=True, callbacks=None):
     from dbt_common.exceptions import DbtRuntimeError
 
+    if callbacks:
+        # Python's dbtRunner feeds in-process event objects to these; the binary only has
+        # its logs. Fail loudly so every such test gets an explicit decision.
+        pytest.fail(
+            'dbt core v2 subprocess shim does not forward dbt event callbacks: assert on '
+            'artifacts or output instead, or mark the test with skip_on_v2'
+        )
     if args is None:
         args = ["run"]
     proc, output, results = _dbt_core_v2_invoke(args)
