@@ -8,6 +8,8 @@ from dbt.tests.util import (
     write_file,
 )
 
+from tests.integration.adapter.v2_compatibility import is_dbt_v2
+
 
 class TestConcurrency(BaseConcurrency):
     def test_clickhouse_concurrency(self, project):
@@ -30,4 +32,7 @@ class TestConcurrency(BaseConcurrency):
         check_relations_equal(project.adapter, ["seed", "table_b"])
         check_table_does_not_exist(project.adapter, "invalid")
         check_table_does_not_exist(project.adapter, "skip")
-        assert "PASS=5 WARN=0 ERROR=1 SKIP=1 NO-OP=0 REUSED=0 TOTAL=7" in output
+        if is_dbt_v2():
+            assert "Summary: 7 total | 5 success | 1 error | 1 skipped" in output
+        else:
+            assert "PASS=5 WARN=0 ERROR=1 SKIP=1 NO-OP=0 REUSED=0 TOTAL=7" in output

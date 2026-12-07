@@ -1,15 +1,32 @@
 import json
+import os
 
 import pytest
 from dbt.tests.adapter.basic.test_adapter_methods import BaseAdapterMethod
 from dbt.tests.util import run_dbt
 
 
-class TestBaseAdapterMethod(BaseAdapterMethod):
+class SerializedAdapterMethod(BaseAdapterMethod):
+    # dbt core v2's `compile` races this test's render against the model's, see
+    # https://github.com/dbt-labs/dbt/issues/17414. DBT_NO_PARALLEL pins v2 to a single
+    # worker (profile threads=1 does not); Python dbt ignores the variable. Remove once
+    # the issue is fixed.
+    @pytest.fixture(scope="class", autouse=True)
+    def serialize_dbt_core_v2(self):
+        old = os.environ.get("DBT_NO_PARALLEL")
+        os.environ["DBT_NO_PARALLEL"] = "true"
+        yield
+        if old is None:
+            os.environ.pop("DBT_NO_PARALLEL", None)
+        else:
+            os.environ["DBT_NO_PARALLEL"] = old
+
+
+class TestBaseAdapterMethod(SerializedAdapterMethod):
     pass
 
 
-class TestBaseCaching(BaseAdapterMethod):
+class TestBaseCaching(SerializedAdapterMethod):
     pass
 
 

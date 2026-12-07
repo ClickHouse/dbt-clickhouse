@@ -3,7 +3,13 @@ from dbt.exceptions import CompilationError
 from dbt.tests.adapter.hooks.fixtures import models__hooks_error
 from dbt.tests.util import run_dbt
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
 
+
+@skip_on_v2(
+    'dbt core v2 accepts a config that sets both `pre_hook` and `pre-hook` and keeps '
+    'one of them instead of failing: https://github.com/dbt-labs/dbt/issues/15985',
+)
 class TestDuplicateHooksInConfigs:
     @pytest.fixture(scope="class")
     def models(self):
