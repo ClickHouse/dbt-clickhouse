@@ -70,7 +70,7 @@ The tables below compare the features available in `dbt-clickhouse` (v1) with th
 | `materialized_view` | ClickHouse MV that transforms at insert time. | <Badge color="green">Supported</Badge> | |
 | `dictionary` | ClickHouse dictionary for key lookups and joins. | <Badge color="green">Supported</Badge> | |
 | `snapshot` | Type 2 slowly changing dimensions. | <Badge color="green">Supported</Badge> | |
-| `seed` | Load CSVs as tables. | <Badge color="yellow">Partial</Badge> | Numeric column types are inferred as `Int64`/`Float64` instead of `Int32`/`Float32`; use `column_types` to set them explicitly. Rows are loaded with batched `INSERT ... VALUES` statements instead of a single `insert ... format CSV`. `query_settings` set on a seed is ignored ([ClickHouse/dbt-clickhouse#812](https://github.com/ClickHouse/dbt-clickhouse/issues/812)). |
+| `seed` | Load CSVs as tables. | <Badge color="yellow">Partial</Badge> | Column types inferred from the CSV are wider than in v1: `Int64`/`Float64` instead of `Int32`/`Float32` and `DateTime64(6)` instead of `DateTime`; use `column_types` to set them explicitly. Rows are loaded with batched `INSERT ... VALUES` statements instead of a single `insert ... format CSV`. `query_settings` set on a seed is ignored ([ClickHouse/dbt-clickhouse#812](https://github.com/ClickHouse/dbt-clickhouse/issues/812)). |
 | `ephemeral` | Inline CTE, no object created. | <Badge color="green">Supported</Badge> | |
 | `distributed_table`, `distributed_incremental` | Sharded tables behind a Distributed engine. | <Badge color="green">Supported</Badge> | Self-managed clusters with `cluster` set in the profile, as in v1. |
 
@@ -110,7 +110,7 @@ The tables below compare the features available in `dbt-clickhouse` (v1) with th
 
 | Feature | What it does | dbt v2 | Notes |
 |---------|--------------|--------|-------|
-| S3 table function macro | `clickhouse_s3source()` reads S3 directly in a model. | <Badge color="green">Supported</Badge> | |
+| S3 table function macro | `clickhouse_s3source()` reads S3 directly in a model. | <Badge color="yellow">Partial</Badge> | Reads the configuration dictionary from `vars` or from explicit macro arguments, as in v1. Setting the dictionary in the model config (`taxi_s3:` in yml or `config(taxi_s3=...)`) fails at parse time with `UnusedConfigKey (dbt1060)`, because v2 rejects unknown config keys. Move it to `vars` or pass the values as arguments until the macro reads it from `config.meta` ([ClickHouse/dbt-clickhouse#839](https://github.com/ClickHouse/dbt-clickhouse/issues/839)). |
 | Cross-database macros | Helpers such as those in `dbt-utils`. | <Badge color="green">Supported</Badge> | |
 | Grants | `GRANT` statements from model config. | <Badge color="green">Supported</Badge> | |
 | `dbt clone` | Zero-copy `CLONE AS` between environments. | <Badge color="green">Supported</Badge> | MergeTree tables, seeds, snapshots and incrementals are cloned with `CLONE AS`; views and other engines fall back to views, as in v1. |
