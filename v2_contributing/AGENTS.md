@@ -128,7 +128,7 @@ One worktree per change keeps builds and macro state apart. From `../dbt`: `git 
 
 The adapter layer is modularized by vertical, and each vertical is split by data warehouse ([review of dbt-labs/dbt#16873](https://github.com/dbt-labs/dbt/pull/16873#discussion_r4460148207)). A ClickHouse file goes into the ClickHouse sub-module of the vertical it belongs to, never under `metadata/clickhouse/` only because it is ClickHouse code.
 
-Use this as a guide and not as an strong requirement. Make sure to update this guide if something change:
+Use this as a guide and not as a strong requirement. Make sure to update this guide if something changes:
 
 | Vertical | ClickHouse sub-module | What goes there |
 |---|---|---|
