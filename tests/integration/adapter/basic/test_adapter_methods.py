@@ -7,12 +7,12 @@ from dbt.tests.util import run_dbt
 
 
 class SerializedAdapterMethod(BaseAdapterMethod):
-    # dbt core v2's `compile` races this test's render against the model's, see
+    # dbt v2's `compile` races this test's render against the model's, see
     # https://github.com/dbt-labs/dbt/issues/17414. DBT_NO_PARALLEL pins v2 to a single
     # worker (profile threads=1 does not); Python dbt ignores the variable. Remove once
     # the issue is fixed.
     @pytest.fixture(scope="class", autouse=True)
-    def serialize_dbt_core_v2(self):
+    def serialize_dbt_v2(self):
         old = os.environ.get("DBT_NO_PARALLEL")
         os.environ["DBT_NO_PARALLEL"] = "true"
         yield
