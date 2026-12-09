@@ -52,6 +52,14 @@ def skip_on_v2(reason):
     return pytest.mark.skipif(is_dbt_v2(), reason=reason)
 
 
+# Types the engines infer for seed CSV columns: v2 picks the wide ones where Python's agate
+# picks the narrow ones. The v2 values flip to the narrow types once
+# https://github.com/ClickHouse/dbt-clickhouse/issues/812 is fixed.
+SEED_INT_TYPE = 'Int64' if is_dbt_v2() else 'Int32'
+SEED_FLOAT_TYPE = 'Float64' if is_dbt_v2() else 'Float32'
+SEED_DATETIME_TYPE = 'DateTime64(6)' if is_dbt_v2() else 'DateTime'
+
+
 # ---------------------------------------------------------------------------
 # Migration of deprecated generic-test yml forms.
 #
