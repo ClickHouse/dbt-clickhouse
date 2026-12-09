@@ -1,6 +1,10 @@
 ### Unreleased
 
+#### Breaking Changes
+* `materialized_view` models whose `settings` differ from their existing target table (MergeTree family) now change that table on the next `dbt run`, without `--full-refresh`. If a readonly setting, such as `index_granularity`, differs, the run fails with `READONLY_SETTING` until you run `--full-refresh` or set the deployed value again in the config ([#847](https://github.com/ClickHouse/dbt-clickhouse/pull/847)).
+
 #### Improvements
+* A `materialized_view` model now applies changed `settings` to its existing target table on `dbt run` with `ALTER TABLE ... MODIFY SETTING`, for engines of the MergeTree family. A setting removed from the config still requires `--full-refresh` ([#847](https://github.com/ClickHouse/dbt-clickhouse/pull/847)).
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
 
 #### Bugs
