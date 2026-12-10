@@ -14,6 +14,10 @@
 3. Run the relevant tests for your change. See the "Test patterns by feature area" table in CONTRIBUTING.md for which tests to run.
 4. If tests require ClickHouse and none is available, say so rather than skipping tests silently.
 
+## dbt v2
+
+The ClickHouse adapter also exists in dbt v2, the Rust rewrite of dbt in `dbt-labs/dbt`. A change in this repository does not need to carry its v2 counterpart at the same time. If the task is a v2 feature, or a port in either direction between this repository and v2, read [CONTRIBUTING_v2.md](CONTRIBUTING_v2.md)
+
 ## File Location Quick Reference
 
 This maps common tasks to files. For detailed guidance on each scenario, see "Making Changes: Common Scenarios" in CONTRIBUTING.md.

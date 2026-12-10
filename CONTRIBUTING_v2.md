@@ -1,6 +1,6 @@
-# dbt-clickhouse on dbt v2: the PR workflow
+# dbt-clickhouse on dbt v2
 
-For people and coding agents porting ClickHouse adapter changes between this repository and dbt v2. dbt v2 is the Rust rewrite of dbt, developed in [`dbt-labs/dbt`](https://github.com/dbt-labs/dbt). Adapters are not separate packages there: the ClickHouse adapter is Rust code inside that repository plus a copy of this repository's macros. Both engines must behave the same for ClickHouse users, and that parity is kept change by change: a ClickHouse change made here is ported to v2, and a ClickHouse change made in v2 is ported here. This document is the whole procedure, from the environment to the PR. The root `AGENTS.md` and `CONTRIBUTING.md` still govern everything Python, and the `dbt` checkout's `AGENTS.md` and `.agents/adapters.md` govern the Rust. The initial port was tracked in [#660](https://github.com/ClickHouse/dbt-clickhouse/issues/660), now closed.
+For people and coding agents porting ClickHouse adapter changes between this repository and dbt v2. dbt v2 is the Rust rewrite of dbt, developed in [`dbt-labs/dbt`](https://github.com/dbt-labs/dbt). Adapters are not separate packages there: the ClickHouse adapter is Rust code inside that repository plus a copy of this repository's macros. Both engines must behave the same for ClickHouse users, and that parity is kept change by change: a ClickHouse change made here is ported to v2, and a ClickHouse change made in v2 is ported here. This document holds the facts: the two repositories and the parity rules, the environment and how the suite runs on either engine, the Rust conventions and the known engine differences. The order of operations for a port and the PR readiness checklist are the `dbt-v2-port` skill in `.claude/skills/dbt-v2-port/SKILL.md`, which points back here for the details. The root `AGENTS.md` and `CONTRIBUTING.md` still govern everything Python, and the `dbt` checkout's `AGENTS.md` and `.agents/skills/adapter-layer/SKILL.md` govern the Rust.
 
 ## 1. The two repositories
 
@@ -17,7 +17,7 @@ Rules that hold for every change:
 
 1. **Every ClickHouse adapter change should be checked to validate if it should be ported or not.** A change to the adapter or the macros here gets its v2 port (Rust, macro sync, config keys registered), and a ClickHouse change that lands in `dbt-labs/dbt` gets its port here. The port is planned with the change, not left for later, and each PR links its counterpart. Some changes may be exclusive to the things that are exclusive in each adapter, so in that case a port may not be needed if the issue that's fixing is not present in the other.
 2. **Macros are byte-identical between repositories.** When the two engines need different text, change both sides into a form both can share, and make sure to include it in both places. A divergence that cannot be removed is documented with the reason.
-3. **In V2, differentiate between ClickHouse-adapter changes and changes in the adapter itself that would also affect other databases.** For example a test may fail on v2 for an engine-generic reason (a missing CLI flag, error wording, a warning that became an error), do not edit engine crates. Inform me about this situation. We may decide to gate the test here with `is_dbt_v2()` or `skip_on_v2(reason)` from `tests/integration/adapter/v2_compatibility.py`, and inform with an upstream issue if v2 itself should change. An agent does not file the issue: it reports the gated variant to add here or the issue for the maintainer to file.
+3. **In V2, differentiate between ClickHouse-adapter changes and changes in the adapter itself that would also affect other databases.** For example a test may fail on v2 for an engine-generic reason (a missing CLI flag, error wording, a warning that became an error), do not edit engine crates. Mention it in your reply to the maintainer. We may decide to gate the test here with `is_dbt_v2()` or `skip_on_v2(reason)` from `tests/integration/adapter/v2_compatibility.py`, and inform with an upstream issue if v2 itself should change. An agent does not file the issue: it reports the gated variant to add here or the issue for the maintainer to file.
 4. **Complete ports, not green tests.** Port the whole behaviour (error paths, validations, edge cases) and unit-test what no integration test exercises. A test that flips on the other engine is the evidence, not the goal.
 5. **This repository's `tests/integration` is the parity suite.** The same tests run on Python dbt and on the v2 binary (section 2), and the record/replay tests in v2 only cover the Rust adapter's own behaviour. A feature or fix shared by both engines therefore has integration tests here, whichever side the change starts on. When `dbt-tests-adapter` already ships tests for the feature or fix, bring those in first (extend its base classes, as the root `AGENTS.md` describes) and add ClickHouse-specific tests only for what they do not cover.
 
@@ -30,7 +30,7 @@ Rules that hold for every change:
 - `cargo install cargo-nextest --locked` for the record/replay tests.
 - Recommended: sccache (`brew install sccache`, then `rustc-wrapper = "sccache"` under `[build]` in `~/.cargo/config.toml`). Dependencies compile once for every checkout and worktree. Leave incremental compilation on: sccache passes the workspace crates through uncached.
 - This repository's Python environment and the ClickHouse test cluster, set up as the root `CONTRIBUTING.md` describes (Set Up Environment, then Running Tests and its Test configuration for `test.env`). Every `pytest` in this document runs from that environment, and the v2 runs use the same cluster and the same `test.env`. The cluster is shared with everything else on the machine: never stop it or drop databases you did not create unless asked.
-- Read `dbt-labs/dbt`'s own `AGENTS.md` and `.agents/adapters.md` once: match existing style, keep changes minimal, scope cargo commands with `-p <crate>`.
+- Read `dbt-labs/dbt`'s own `AGENTS.md` and `.agents/skills/adapter-layer/SKILL.md` once: match existing style, keep changes minimal, scope cargo commands with `-p <crate>`.
 
 Make sure to validate that this is still the case in v2. Update the docs if some of the building steps need to change.
 
@@ -44,7 +44,7 @@ Three properties of debug builds matter:
 
 - They read the macro files from the checkout at run time. A macro-only change needs no rebuild, and the checkout's branch decides which macros run, whatever commit the binary was built from. A checkout on `2.0.latest` with a binary built from `main` fails half the suite for that reason alone.
 - `debug_assert!`s fire in them. When a whole family of tests dies with a `panic:` line, look for a `debug_assert!` before blaming adapter code.
-- The version number is the last release, not the commit: `main` builds report `2.0.11` for weeks. The test output prints the commit (`v1.1.0b1-NNNN-g<hash>`), check it against the checkout before trusting a run.
+- The version number may not be updated on `main`, so a build can report an older release. The test output prints the commit (`v1.1.0b1-NNNN-g<hash>`), check it against the checkout before trusting a run.
 
 ### Running the integration suite on either engine
 
@@ -114,13 +114,9 @@ Debug binaries can load a locally built driver instead of the pinned release: ex
 
 One worktree per change keeps builds and macro state apart. From `../dbt`: `git worktree add ../dbt-work/<slug> -b clickhouse-<slug> origin/main`, then seed its cargo cache with `cp -Rc target ../dbt-work/<slug>/target` (APFS clone, on Linux `cp -R --reflink=auto`) so the first build is incremental. Keep a copy of the binary built before your change (`cp target/debug/dbt ../dbt-work/<slug>-baseline-dbt`): running the touched suites with it and with the new binary shows exactly which tests your change flips. Point `DBT_CH_TEST_V2_BINARY` at the binary you mean. An agent creates a worktree or switches a branch only when the task says so.
 
-## 3. Making the change
+## 3. Making the change and shipping the PR
 
-- **v1 to v2.** Start from the Python code in `dbt/adapters/clickhouse/` and the macros in `dbt/include/clickhouse/macros/`. Decide the landing sites, the adapter methods and the config keys to register (section 4). If the change needs engine-generic work, stop and raise it: that is an upstream issue, not a ClickHouse PR. This repository changes only through tests (new ones run on both engines, engine differences gated) and macro changes that keep both engines working.
-- **v2 to v1.** Start from the Rust change, its macro edits and its record/replay cases. Port the behaviour into the Python adapter and the macros here, following the root `CONTRIBUTING.md`, and sync the macro copy.
-- **Tests first.** List the integration tests here that should flip on the target engine. If none exercises the behaviour, add them before porting, starting from `dbt-tests-adapter`: when it ships tests for the feature or fix, bring them into `tests/integration/adapter` (the `dbt.tests.adapter` base classes come with the dev dependencies, extend them the way the root `AGENTS.md` describes), then write ClickHouse-specific tests for what they miss. These tests run on both engines and are the specification of the port. When a test is impossible, define the live check that will prove it (`system.query_log`).
-- **Macros.** Edit this repository's copy, check that v1 still passes, then copy the file byte for byte into the checkout. Macro-only edits need no rebuild.
-- **Tests in this repository run on both engines.** An engine difference is gated with `is_dbt_v2()` or `skip_on_v2(reason)`, never by weakening the assertion. The harness already rewrites the deprecated yml forms upstream fixtures still use (`conftest.py` runs every fixture through `migrate_project_files` and `migrate_project_config`), so tests need no migration code.
+The steps, from choosing the landing sites to the readiness checklist and the PR description, are the `dbt-v2-port` skill (`.claude/skills/dbt-v2-port/SKILL.md`). Each step points to the section of this document it relies on.
 
 ## 4. Code conventions for the Rust side
 
@@ -183,32 +179,7 @@ Worked examples on main: `inserts_only`, `projections`, `sharding_key`, `disable
 
 Minimal, never duplicated. Keep only what the code cannot say: the v1 provenance reference (`impl.py`, `dbclient.py`, the upstream macro name, in one short line), a deliberate divergence, or a non-obvious why. Document a fact once, on the trait method or type, and use a one-line pointer elsewhere. Drop test comments that narrate the assertions and doc comments that paraphrase a five-line function.
 
-## 5. When is the PR ready
-
-Everything below green, on the side the change touches. For a port, that is usually both sides.
-
-**Rust side**, from the `dbt` checkout:
-
-1. `cargo build -p dbt-sa-cli`, warning-free.
-2. `cargo test -p dbt-adapter --lib`, and `cargo test -p dbt-schemas --lib` whenever config keys were registered.
-3. The record/replay cases pass (section 2). A case whose SQL legitimately changed is re-recorded.
-4. `cargo fmt --all --check` and `cargo clippy --workspace --all-targets -- -D warnings`, both clean.
-5. `git status` shows only intended files, `Cargo.lock` excluded, and the comments the diff adds follow section 4 (`git diff -U0 | grep -E '^\+.*//'` lists them).
-6. Macro byte-identity, from this repository: `diff -r dbt/include/clickhouse/macros ../dbt/crates/dbt-loader/src/dbt_macro_assets/dbt-clickhouse/macros` lists only documented divergences.
-7. `/adapters-critic` (a skill in the `dbt` checkout) on the diff.
-8. A changelog entry from `changie new`.
-
-**Python side**, from this repository: `make lint`, and a `CHANGELOG.md` entry as `CONTRIBUTING.md` describes.
-
-**Both engines**:
-
-9. The suites the change touches pass on Python and on v2. A new test passes on both, or its difference is gated with a reason. The tests that flip are the ones the change targets, and neighbouring suites did not move.
-10. A change to shared code (driver, connection bootstrap, statement splitting, relation cache) gets the full suite on v2 before and after it, on the three-node cluster (`--junitxml` on both runs, then compare the failing sets). An agent asks before starting a full-suite run. A test that differs between two runs of the same binary is flaky: report it separately, never as a regression or a fix.
-11. Behaviour no test can see is proven with a live check (`system.query_log`) written up in the PR.
-
-**The PR description** states what changed on each side, two to four user-facing before/after examples, the suites run per engine with their results and the tests that flipped, regressions (zero or justified), the record/replay result, the integration tests still missing, and the link to the counterpart PR. An agent's task report has the same content, plus what is left running or uncommitted.
-
-## 6. Reading v2 results
+## 5. Reading v2 results
 
 Failures that are not the adapter's:
 
