@@ -8,7 +8,8 @@ from dbt.tests.adapter.basic.test_docs_generate import (
     verify_catalog,
 )
 
-from tests.integration.adapter.v2_compatibility import is_dbt_v2
+# SEED_*_TYPE: seed column types are wider on v2 until #812 is fixed
+from tests.integration.adapter.v2_compatibility import SEED_DATETIME_TYPE, SEED_INT_TYPE, is_dbt_v2
 
 # Python's agate reads the catalog's empty `table_owner` as null; dbt core v2 keeps
 # the empty string the ClickHouse catalog macro selects.
@@ -38,9 +39,9 @@ class TestBaseDocsGenerate(BaseDocsGenerate):
         return base_expected_catalog(
             project,
             role=CATALOG_OWNER,
-            id_type="Int32",
+            id_type=SEED_INT_TYPE,
             text_type="String",
-            time_type="DateTime",
+            time_type=SEED_DATETIME_TYPE,
             view_type="view",
             table_type="table",
             model_stats=no_stats(),
@@ -290,9 +291,9 @@ class TestBaseDocsGenReferences(BaseDocsGenReferences):
         return expected_references_catalog(
             project,
             role=CATALOG_OWNER,
-            id_type="Int32",
+            id_type=SEED_INT_TYPE,
             text_type="String",
-            time_type="DateTime",
+            time_type=SEED_DATETIME_TYPE,
             bigint_type="UInt64",
             view_type="view",
             table_type="table",
