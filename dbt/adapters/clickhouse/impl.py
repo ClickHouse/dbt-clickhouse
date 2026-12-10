@@ -38,7 +38,12 @@ from dbt.adapters.events.types import ConstraintNotSupported
 from dbt.adapters.sql import SQLAdapter
 from dbt_common.contracts.constraints import ConstraintType, ModelLevelConstraint
 from dbt_common.events.functions import warn_or_error
-from dbt_common.exceptions import DbtInternalError, DbtRuntimeError, NotImplementedError
+from dbt_common.exceptions import (
+    DbtDatabaseError,
+    DbtInternalError,
+    DbtRuntimeError,
+    NotImplementedError,
+)
 from dbt_common.utils import filter_null_values
 
 if TYPE_CHECKING:
@@ -620,6 +625,27 @@ class ClickHouseAdapter(SQLAdapter):
         if query_settings:
             return conn.handle.columns_in_query(sql, settings=dict(query_settings))
         return conn.handle.columns_in_query(sql)
+
+    @available.parse_none
+    def normalize_data_types(self, data_types: List[Optional[str]]) -> List[Optional[str]]:
+        """Return each type in the server's spelling, as reported by system.columns.
+
+        Lets contracts accept equivalent spellings, e.g. backquoted Tuple element names.
+        If a type is missing or rejected by the server, all types are returned unchanged
+        so the contract check reports them.
+        """
+        types = [t for t in data_types if t]
+        if not types or len(types) < len(data_types):
+            return list(data_types)
+        expressions = ', '.join(
+            "defaultValueOfTypeName('{}')".format(t.replace('\\', '\\\\').replace("'", "\\'"))
+            for t in types
+        )
+        try:
+            columns = self.get_column_schema_from_query(f'SELECT {expressions}')
+        except DbtDatabaseError:
+            return list(data_types)
+        return [column.data_type for column in columns]
 
     @available.parse_none
     def format_columns(self, columns) -> List[Dict]:

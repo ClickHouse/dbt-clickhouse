@@ -1,10 +1,7 @@
 ### Unreleased
 
-#### Breaking Changes
-* Enforced contracts on the HTTP driver (the default) now expect the type spelling in `system.columns`, as on the native driver, so a `data_type` with backquoted `Tuple` element names, such as ``Array(Tuple(`id` UInt64))``, or spaces around `=` in `JSON` parameters, such as `JSON(max_dynamic_paths = 10)`, now fails. Since earlier versions reject the new spelling, set each `data_type` with a backquote or a spaced `JSON` parameter to the column's `type` in `system.columns` in the same change as the upgrade, e.g. `Array(Tuple(id UInt64))` ([#836](https://github.com/ClickHouse/dbt-clickhouse/pull/836)).
-
 #### Bugs
-* Fix `on_schema_change` and `mv_on_schema_change` reporting a spurious type change on the HTTP driver for named `Tuple` columns, such as `Array(Tuple(id UInt64, name String))`, and for `JSON` columns with parameters ([#836](https://github.com/ClickHouse/dbt-clickhouse/pull/836)).
+* Fix `on_schema_change` and `mv_on_schema_change` reporting a spurious type change on the HTTP driver for named `Tuple` columns, such as `Array(Tuple(id UInt64, name String))`, and for `JSON` columns with parameters. Contract `data_type` values are now compared in the server's spelling, so equivalent spellings such as ``Tuple(`id` UInt64)`` and `Tuple(id UInt64)` both match ([#836](https://github.com/ClickHouse/dbt-clickhouse/pull/836)).
 * Restore schema existence checks when a dbt package passes a logical database name that differs from the ClickHouse schema ([#834](https://github.com/ClickHouse/dbt-clickhouse/pull/834)).
 * A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
 
