@@ -1,4 +1,3 @@
-import json
 import uuid
 from typing import List
 
@@ -8,7 +7,11 @@ from clickhouse_connect.driver.httputil import all_managers, check_env_proxy, ge
 from dbt.adapters.__about__ import version as dbt_adapters_version
 from dbt.adapters.clickhouse import ClickHouseColumn
 from dbt.adapters.clickhouse.__version__ import version as dbt_clickhouse_version
-from dbt.adapters.clickhouse.dbclient import ChClientWrapper, ChRetryableException
+from dbt.adapters.clickhouse.dbclient import (
+    COLUMNS_IN_QUERY_SQL,
+    ChClientWrapper,
+    ChRetryableException,
+)
 from dbt.adapters.clickhouse.util import hide_stack_trace
 from dbt_common.exceptions import DbtDatabaseError
 
@@ -39,18 +42,10 @@ class ChHttpClient(ChClientWrapper):
             raise DbtDatabaseError(err_msg) from ex
 
     def columns_in_query(self, sql: str, **kwargs) -> List[ClickHouseColumn]:
-        # Read type names from the server's header to be consistent with system.columns.
-        # QueryResult.column_types would rebuild types, which quote and space differently.
         try:
-            header = self._client.raw_query(
-                f"SELECT * FROM ( \n{sql} \n) WHERE false LIMIT 0",
-                fmt='JSONCompactEachRowWithNamesAndTypes',
-                **kwargs,
-            )
-            names, types = (json.loads(line) for line in header.splitlines()[:2])
+            query_result = self._client.query(COLUMNS_IN_QUERY_SQL.format(sql=sql), **kwargs)
             return [
-                ClickHouseColumn.create(name, ch_type)
-                for name, ch_type in zip(names, types, strict=True)
+                ClickHouseColumn.create(name, ch_type) for name, ch_type in query_result.result_rows
             ]
         except DatabaseError as ex:
             err_msg = hide_stack_trace(ex)

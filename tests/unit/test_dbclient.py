@@ -7,7 +7,11 @@ import pytest
 from clickhouse_connect.driver.exceptions import OperationalError
 from clickhouse_connect.driver.httputil import all_managers
 from dbt.adapters.clickhouse.credentials import ClickHouseCredentials
-from dbt.adapters.clickhouse.dbclient import ND_MUTATION_SETTING, ChRetryableException
+from dbt.adapters.clickhouse.dbclient import (
+    COLUMNS_IN_QUERY_SQL,
+    ND_MUTATION_SETTING,
+    ChRetryableException,
+)
 from dbt.adapters.clickhouse.httpclient import ChHttpClient
 from dbt_common.exceptions import DbtConfigError, DbtDatabaseError
 from urllib3.poolmanager import ProxyManager
@@ -436,10 +440,11 @@ def test_dedicated_pool_honors_env_proxy(mock_ch_client):
     client.close()
 
 
-def test_http_columns_in_query_uses_server_type_names(mock_ch_client):
-    mock_ch_client.return_value.raw_query.return_value = (
-        b'["id","tags"]\n["UInt64","Array(Tuple(id UInt64, name String))"]\n'
-    )
+def test_http_columns_in_query_describes_view(mock_ch_client):
+    mock_ch_client.return_value.query.return_value.result_rows = [
+        ('id', 'UInt64'),
+        ('tags', 'Array(Tuple(id UInt64, name String))'),
+    ]
     client = ChHttpClient(_lw_credentials(use_lw_deletes=False))
 
     columns = client.columns_in_query('select 1', settings={'join_use_nulls': 1})
@@ -448,21 +453,6 @@ def test_http_columns_in_query_uses_server_type_names(mock_ch_client):
         ('id', 'UInt64'),
         ('tags', 'Array(Tuple(id UInt64, name String))'),
     ]
-    raw_query = mock_ch_client.return_value.raw_query
-    assert raw_query.call_args.kwargs == {
-        'fmt': 'JSONCompactEachRowWithNamesAndTypes',
-        'settings': {'join_use_nulls': 1},
-    }
-
-
-def test_http_columns_in_query_ignores_additional_rows(mock_ch_client):
-    # LIMIT 0 queries might still append additional rows (e.g. WITH TOTALS in query
-    # before 25.3)
-    mock_ch_client.return_value.raw_query.return_value = (
-        b'["k","c"]\n["UInt8","UInt64"]\n\n[0,"10"]\n'
+    mock_ch_client.return_value.query.assert_called_with(
+        COLUMNS_IN_QUERY_SQL.format(sql='select 1'), settings={'join_use_nulls': 1}
     )
-    client = ChHttpClient(_lw_credentials(use_lw_deletes=False))
-
-    columns = client.columns_in_query('select 1')
-
-    assert [(c.name, c.data_type) for c in columns] == [('k', 'UInt8'), ('c', 'UInt64')]
