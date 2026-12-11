@@ -2,7 +2,7 @@
 
 #### Improvements
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
-* Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#TBD](https://github.com/ClickHouse/dbt-clickhouse/pull/TBD)).
+* Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#850](https://github.com/ClickHouse/dbt-clickhouse/pull/850)).
 
 #### Bugs
 * Fix `on_schema_change` and `mv_on_schema_change` reporting a spurious type change on the HTTP driver for named `Tuple` columns, such as `Array(Tuple(id UInt64, name String))`, and for `JSON` columns with parameters. Contract `data_type` values are now compared in the server's spelling, so equivalent spellings such as ``Tuple(`id` UInt64)`` and `Tuple(id UInt64)` both match ([#836](https://github.com/ClickHouse/dbt-clickhouse/pull/836)).
