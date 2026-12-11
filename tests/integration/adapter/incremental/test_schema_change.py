@@ -3,6 +3,12 @@ import os
 import pytest
 from dbt.tests.util import run_dbt, run_dbt_and_capture
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
+skip_802_on_v2 = skip_on_v2(
+    'v2 lacks the 1.10.4 incremental strategy changes (#802), tracked in #830'
+)
+
 schema_change_sql = """
 {{
     config(
@@ -233,10 +239,10 @@ class TestReordering:
             "out_of_order_columns_delete_insert_distributed",
             "out_of_order_columns_legacy",
             "out_of_order_columns_legacy_distributed",
-            "out_of_order_columns_append",
-            "out_of_order_columns_append_distributed",
-            "out_of_order_columns_inserts_only",
-            "out_of_order_columns_inserts_only_distributed",
+            pytest.param("out_of_order_columns_append", marks=skip_802_on_v2),
+            pytest.param("out_of_order_columns_append_distributed", marks=skip_802_on_v2),
+            pytest.param("out_of_order_columns_inserts_only", marks=skip_802_on_v2),
+            pytest.param("out_of_order_columns_inserts_only_distributed", marks=skip_802_on_v2),
         ),
     )
     def test_reordering(self, project, model):
@@ -265,6 +271,7 @@ select 2 as col_1, 3 as col_3, 2 as col_2
 """
 
 
+@skip_802_on_v2
 class TestAppendNewColumnNotLast:
     @pytest.fixture(scope="class")
     def models(self):

@@ -43,7 +43,7 @@ class ChHttpClient(ChClientWrapper):
         # QueryResult.column_types would rebuild types, which quote and space differently.
         try:
             header = self._client.raw_query(
-                f"SELECT * FROM ( \n{sql} \n) LIMIT 0",
+                f"SELECT * FROM ( \n{sql} \n) WHERE false LIMIT 0",
                 fmt='JSONCompactEachRowWithNamesAndTypes',
                 **kwargs,
             )

@@ -4,18 +4,44 @@ from dbt.tests.adapter.basic.test_docs_generate import (
     BaseDocsGenerate,
     BaseDocsGenReferences,
     ref_sources__schema_yml,
+    run_and_generate,
+    verify_catalog,
 )
+
+# SEED_*_TYPE: seed column types are wider on v2 until #812 is fixed
+from tests.integration.adapter.v2_compatibility import SEED_DATETIME_TYPE, SEED_INT_TYPE, is_dbt_v2
+
+# Python's agate reads the catalog's empty `table_owner` as null; dbt core v2 keeps
+# the empty string the ClickHouse catalog macro selects.
+CATALOG_OWNER = '' if is_dbt_v2() else None
 
 
 class TestBaseDocsGenerate(BaseDocsGenerate):
+    # dbt core v2's `docs generate` writes no catalog.json; the harness maps it to
+    # `compile --write-catalog`, which knows no `--no-compile` and copies no docs-site
+    # assets. Only the catalog itself is comparable across engines.
+    def test_run_and_generate_no_compile(self, project, expected_catalog):
+        if is_dbt_v2():
+            pytest.skip(
+                "dbt core v2 writes catalog.json only via `compile --write-catalog`, which has no `--no-compile`"
+            )
+        super().test_run_and_generate_no_compile(project, expected_catalog)
+
+    def test_run_and_generate(self, project, expected_catalog):
+        if not is_dbt_v2():
+            super().test_run_and_generate(project, expected_catalog)
+            return
+        start_time = run_and_generate(project)
+        verify_catalog(project, expected_catalog, start_time)
+
     @pytest.fixture(scope="class")
     def expected_catalog(self, project, profile_user):
         return base_expected_catalog(
             project,
-            role=None,
-            id_type="Int32",
+            role=CATALOG_OWNER,
+            id_type=SEED_INT_TYPE,
             text_type="String",
-            time_type="DateTime",
+            time_type=SEED_DATETIME_TYPE,
             view_type="view",
             table_type="table",
             model_stats=no_stats(),
@@ -48,11 +74,12 @@ exposures:
     description: "{{ doc('notebook_info') }}"
     maturity: medium
     url: http://example.com/notebook/1
-    meta:
-      tool: 'my_tool'
-      languages:
-        - python
-    tags: ['my_department']
+    config:
+      meta:
+        tool: 'my_tool'
+        languages:
+          - python
+      tags: ['my_department']
 
 """
 
@@ -263,10 +290,10 @@ class TestBaseDocsGenReferences(BaseDocsGenReferences):
     def expected_catalog(self, project, profile_user):
         return expected_references_catalog(
             project,
-            role=None,
-            id_type="Int32",
+            role=CATALOG_OWNER,
+            id_type=SEED_INT_TYPE,
             text_type="String",
-            time_type="DateTime",
+            time_type=SEED_DATETIME_TYPE,
             bigint_type="UInt64",
             view_type="view",
             table_type="table",

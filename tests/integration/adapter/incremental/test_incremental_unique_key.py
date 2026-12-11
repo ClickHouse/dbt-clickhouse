@@ -15,6 +15,8 @@ from dbt.tests.adapter.incremental.test_incremental_unique_id import (
 )
 from dbt.tests.util import run_dbt
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
 models__expected__one_str__overwrite_sql = """
 {{
     config(
@@ -96,6 +98,7 @@ select 1 as id
 """
 
 
+@skip_on_v2('v2 lacks the 1.10.4 incremental strategy changes (#802), tracked in #830')
 class TestIncrementalMissingUniqueKey:
     """An explicit strategy that needs a unique_key must fail instead of silently appending."""
 

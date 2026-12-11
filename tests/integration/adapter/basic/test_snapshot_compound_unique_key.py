@@ -1,6 +1,10 @@
 import pytest
 from dbt.tests.util import run_dbt
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
+pytestmark = skip_on_v2('v2 lacks the 1.10.4 snapshot list unique_key fix (#751), tracked in #830')
+
 # `id` alone is not unique: the same `id` appears once per `team_id`.
 SEED_CSV = """id,team_id,name,updated_at
 1,10,alice,2024-01-01 00:00:00

@@ -16,6 +16,9 @@ from tests.integration.adapter.materialized_view.common import (
     TARGET_MODEL_HACKERS,
 )
 
+# SEED_*_TYPE: seed column types are wider on v2 until #812 is fixed
+from tests.integration.adapter.v2_compatibility import SEED_INT_TYPE
+
 # MV model 1 - engineering employees
 MV_MODEL_1 = """
 {{ config(materialized='materialized_view') }}
@@ -80,7 +83,7 @@ class TestMultipleExternalTargetMV:
         results = run_dbt(["seed"])
         assert len(results) == 1
         columns = project.run_sql("DESCRIBE TABLE people", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         # create the models (target table + 2 MVs)
         results = run_dbt(["run"])
@@ -92,10 +95,10 @@ class TestMultipleExternalTargetMV:
 
         # Check both MVs exist
         columns = project.run_sql(f"DESCRIBE {schema}.hackers_mv1", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         columns = project.run_sql(f"DESCRIBE {schema}.hackers_mv2", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         check_relation_types(
             project.adapter,
