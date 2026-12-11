@@ -30,7 +30,7 @@ from dbt.adapters.clickhouse.errors import (
     schema_change_fail_error,
 )
 from dbt.adapters.clickhouse.logger import logger
-from dbt.adapters.clickhouse.query import quote_identifier
+from dbt.adapters.clickhouse.query import escape_str, quote_identifier
 from dbt.adapters.clickhouse.relation import ClickHouseRelation, ClickHouseRelationType
 from dbt.adapters.clickhouse.util import compare_versions, engine_can_atomic_exchange
 from dbt.adapters.contracts.relation import Path, RelationConfig
@@ -637,10 +637,7 @@ class ClickHouseAdapter(SQLAdapter):
         types = [t for t in data_types if t]
         if not types or len(types) < len(data_types):
             return list(data_types)
-        expressions = ', '.join(
-            "defaultValueOfTypeName('{}')".format(t.replace('\\', '\\\\').replace("'", "\\'"))
-            for t in types
-        )
+        expressions = ', '.join(f"defaultValueOfTypeName('{escape_str(t)}')" for t in types)
         try:
             columns = self.get_column_schema_from_query(f'SELECT {expressions}')
         except DbtDatabaseError:

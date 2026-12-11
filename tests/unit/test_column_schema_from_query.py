@@ -66,7 +66,7 @@ def test_normalize_data_types_uses_server_spelling():
 
     assert result == ['Tuple(id UInt64)', "Enum8('it\\'s' = 1)"]
     handle.columns_in_query.assert_called_once_with(
-        "SELECT defaultValueOfTypeName('Tuple(`id` UInt64)'), "
+        "SELECT defaultValueOfTypeName('Tuple(\\`id\\` UInt64)'), "
         "defaultValueOfTypeName('Enum8(\\'it\\\\\\'s\\' = 1)')"
     )
 
