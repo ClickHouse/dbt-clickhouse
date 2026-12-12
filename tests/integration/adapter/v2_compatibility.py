@@ -80,6 +80,7 @@ TEST_CONFIG_KEYS = {
     'warn_if',
     'fail_calc',
     'store_failures',
+    'store_failures_as',
     'limit',
     'enabled',
     'alias',

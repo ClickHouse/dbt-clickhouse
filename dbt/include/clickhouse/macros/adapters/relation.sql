@@ -17,6 +17,23 @@
   {% do return([false, new_relation]) %}
 {% endmacro %}
 
+{% macro clickhouse__get_create_sql(relation, sql) %}
+  {%- set create_relation = relation -%}
+  {#- dbt's test materialization builds the store_failures relation with api.Relation.create,
+      which leaves can_on_cluster at False. Ask the adapter about `this` instead, which follows
+      the profile's cluster and the test's disable_on_cluster config. -#}
+  {%- if model.resource_type == 'test' -%}
+    {%- set create_relation = api.Relation.create(
+        database=relation.database,
+        schema=relation.schema,
+        identifier=relation.identifier,
+        type=relation.type,
+        can_on_cluster=adapter.should_on_cluster(relation=this)
+    ) -%}
+  {%- endif -%}
+  {{ default__get_create_sql(create_relation, sql) }}
+{% endmacro %}
+
 {% macro clickhouse__get_database(database) %}
     {% call statement('get_database', fetch_result=True) %}
         select name, engine, comment
