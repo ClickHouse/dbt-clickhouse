@@ -6,7 +6,11 @@ from clickhouse_driver.errors import NetworkError, SocketTimeoutError
 from dbt.adapters.__about__ import version as dbt_adapters_version
 from dbt.adapters.clickhouse import ClickHouseColumn, ClickHouseCredentials
 from dbt.adapters.clickhouse.__version__ import version as dbt_clickhouse_version
-from dbt.adapters.clickhouse.dbclient import ChClientWrapper, ChRetryableException
+from dbt.adapters.clickhouse.dbclient import (
+    COLUMNS_IN_QUERY_SQL,
+    ChClientWrapper,
+    ChRetryableException,
+)
 from dbt.adapters.clickhouse.util import hide_stack_trace
 from dbt_common.exceptions import DbtDatabaseError
 
@@ -35,12 +39,8 @@ class ChNativeClient(ChClientWrapper):
 
     def columns_in_query(self, sql: str, **kwargs) -> List[ClickHouseColumn]:
         try:
-            _, columns = self._client.execute(
-                f"SELECT * FROM ( \n{sql} \n) WHERE false LIMIT 0",
-                with_column_types=True,
-                **kwargs,
-            )
-            return [ClickHouseColumn.create(column[0], column[1]) for column in columns]
+            rows = self._client.execute(COLUMNS_IN_QUERY_SQL.format(sql=sql), **kwargs)
+            return [ClickHouseColumn.create(name, ch_type) for name, ch_type in rows]
         except clickhouse_driver.errors.Error as ex:
             err_msg = hide_stack_trace(ex)
             raise DbtDatabaseError(err_msg) from ex

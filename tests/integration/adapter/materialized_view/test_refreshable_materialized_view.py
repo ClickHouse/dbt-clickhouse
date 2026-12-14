@@ -16,6 +16,9 @@ from tests.integration.adapter.materialized_view.common import (
     target_row_count,
 )
 
+# SEED_*_TYPE: seed column types are wider on v2 until #812 is fixed
+from tests.integration.adapter.v2_compatibility import SEED_INT_TYPE
+
 # This model is parameterized, in a way, by the "run_type" dbt project variable
 # This is to be able to switch between different model definitions within
 # the same test run and allow us to test the evolution of a materialized view
@@ -226,7 +229,7 @@ class TestBasicRefreshableMV:
         results = run_dbt(["seed"])
         assert len(results) == 1
         columns = project.run_sql(f"DESCRIBE TABLE {project.test_schema}.people", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         # create the model
         results = run_dbt()
@@ -281,7 +284,7 @@ class TestBasicRefreshableMV:
         results = run_dbt(["seed"])
         assert len(results) == 1
         columns = project.run_sql(f"DESCRIBE TABLE {project.test_schema}.people", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         # re-run dbt but this time with the new MV SQL
         run_vars = {"run_type": "validate_depends_on"}

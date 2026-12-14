@@ -19,6 +19,12 @@ from dbt.tests.util import run_dbt
 from dbt_common.events.base_types import EventMsg
 from dbt_common.events.event_catcher import EventCatcher
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
+pytestmark = skip_on_v2(
+    'v2 lacks the 1.10.4 ClickHouse UDF materialization (#809), tracked in #830'
+)
+
 MY_UDF_SQL = """
 price * 2
 """

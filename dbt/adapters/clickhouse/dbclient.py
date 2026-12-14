@@ -39,6 +39,16 @@ DEDUP_WINDOW_SETTING_SUPPORTED_MATERIALIZATION = [
     "materialized_view",
 ]
 
+# Reading the structure of a `view()` table function executes nothing, unlike
+# `LIMIT 0` or `DESCRIBE (subquery)`, which still build GLOBAL IN/JOIN sets and run
+# subqueries over Distributed tables. The settings pin the DESCRIBE output format.
+# Types come in the server's spelling, as in system.columns.
+COLUMNS_IN_QUERY_SQL = (
+    'DESCRIBE TABLE view(\n{sql}\n) SETTINGS describe_compact_output = 1, '
+    'print_pretty_type_names = 0, describe_include_subcolumns = 0, '
+    'describe_include_virtual_columns = 0'
+)
+
 
 def get_db_client(credentials: ClickHouseCredentials):
     driver = credentials.driver

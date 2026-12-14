@@ -15,6 +15,11 @@ from tests.integration.adapter.materialized_view.common import (
     PEOPLE_SEED_CSV,
     SEED_SCHEMA_YML,
 )
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
+pytestmark = skip_on_v2(
+    'v2 lacks the 1.10.4 query_settings on the view query (#755), tracked in #830'
+)
 
 # With join_use_nulls = 1 the unmatched (non-engineering) rows get NULL in
 # matched_department. Under the server default they would get ''.

@@ -10,6 +10,10 @@ import re
 import pytest
 from dbt.tests.util import run_dbt, write_file
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
+skip_741_on_v2 = skip_on_v2('unskip once #741 (column codec and ttl changes) is ported to v2')
+
 COLUMN_DDL = re.compile(r"^\s+`([^`]+)` (\S+)(?: CODEC\((.+?)\))?(?: TTL (.+))?$")
 
 
@@ -104,6 +108,7 @@ models:
 """
 
 
+@skip_741_on_v2
 class TestAppendColumnsWithCodecAndTTL:
     @pytest.fixture(scope="class")
     def models(self):
@@ -216,6 +221,7 @@ models:
 """
 
 
+@skip_741_on_v2
 class TestSyncAllColumnsWithCodecAndTTL:
     """One run drops two columns, retypes two (one gaining codec and TTL) and adds one."""
 
@@ -298,7 +304,13 @@ class TestDistributedTableRebuildWithCodecAndTTL:
             "schema.yml": distributed_table_yml % {"columns": distributed_table_columns},
         }
 
-    @pytest.mark.parametrize("model", ("rebuild_distributed", "rebuild_distributed_no_contract"))
+    @pytest.mark.parametrize(
+        "model",
+        (
+            pytest.param("rebuild_distributed", marks=skip_741_on_v2),
+            "rebuild_distributed_no_contract",
+        ),
+    )
     def test_rebuild(self, project, model):
         skip_without_cluster(model)
 
