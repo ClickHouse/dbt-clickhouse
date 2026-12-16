@@ -104,6 +104,23 @@ By default, dbt will not apply any changes to the target table (`ignore` setting
 
 Also, you can use this setting as a safety mechanism. If you set it to `fail`, the build will fail if the columns in the MV's SQL differ from the target table that was created by the first `dbt run`.
 
+### How to change the target table settings {#how-to-change-the-target-table-settings}
+
+When the model sets `settings`, a `dbt run` without `--full-refresh` applies them to the existing target table with `ALTER TABLE ... MODIFY SETTING`. You do not have to rebuild the table to change a setting such as `merge_with_ttl_timeout`.
+
+```python
+{{config(
+    materialized='materialized_view',
+    engine='MergeTree()',
+    order_by='(id)',
+    settings={'merge_with_ttl_timeout': 3600}  # this setting
+)}}
+```
+
+- Some settings, such as `index_granularity`, cannot change after ClickHouse creates the table. If you change or add one of them, the run fails with `READONLY_SETTING`. To use the new value, run `dbt run --full-refresh`, which recreates the table.
+- A setting that you remove from `settings` keeps its value in the table. To remove it, run `dbt run --full-refresh`, or `ALTER TABLE ... RESET SETTING`.
+- dbt sends `MODIFY SETTING` only for engines of the MergeTree family. For other engines, the settings change only with `dbt run --full-refresh`.
+
 ### Data catch-up {#data-catch-up}
 
 By default, when creating or recreating a materialized view (MV), the target table is first populated with historical data before the MV itself is created (`catchup=True`). You can disable this behavior by setting the `catchup` config to `False`.
@@ -405,7 +422,7 @@ select a, b, c from {{ source('raw', 'table_2') }}
 | Operation | Implicit target | Explicit target |
 | --- | --- | --- |
 | First dbt run | All resources created | All resources created |
-| Next dbt run |  **Individual resources cannot be managed, all happen together:**<br /><br />**target table**: <br /> changes managed with the `on_schema_change` setting. By default, it has the setting `ignore`, so new columns are not processed.<br /><br />**Materialized views**: all updated with `alter table modify query` operations | **Changes can be applied individually:<br /><br />target table**: <br />automatic detection to know if they are target tables from dbt defined materialized views. If they are, the column evolution is managed by default with the `mv_on_schema_change` setting with `fail` value, so it will fail if column changes. We added this default value as a protection layer<br /><br />**Materialized views**: Their SQL gets updated with `alter table modify query` operations. |
+| Next dbt run |  **Individual resources cannot be managed, all happen together:**<br /><br />**target table**: <br /> changes managed with the `on_schema_change` setting. By default, it has the setting `ignore`, so new columns are not processed. The `settings` of the model are applied with `alter table modify setting`.<br /><br />**Materialized views**: all updated with `alter table modify query` operations | **Changes can be applied individually:<br /><br />target table**: <br />automatic detection to know if they are target tables from dbt defined materialized views. If they are, the column evolution is managed by default with the `mv_on_schema_change` setting with `fail` value, so it will fail if column changes. We added this default value as a protection layer<br /><br />**Materialized views**: Their SQL gets updated with `alter table modify query` operations. |
 | dbt run --full-refresh | **Individual resources cannot be managed, all happen together:<br /><br />target table**: <br />target table recreated empty. `catchup` available to configure a backfill with the SQL of all the materialized views together. `catchup` is `True` by default<br /><br />**Materialized views**: all get recreated. | **Changes will be applied individually:<br /><br />target table:** will be recreated as usual.<br /><br />**Materialized views**: drop and recreate. `catchup` available for an initial backfill. `catchup` is `True` by default. <br /><br />**Note: During the process, the target table will be empty or partially loaded until the materialized views are recreated. To avoid this, check the next section about how to iterate the target table.**|
 
 ### Behavior during active ingestion {#behavior-during-active-ingestion}
@@ -421,7 +438,7 @@ The following table summarizes the safety of each operation when inserts are act
 | Operation | Internal process | Safety while inserts are happening |
 |-----------|------------------|------------------------------------|
 | First `dbt run` | 1. Create target table<br/>2. Insert data (if `catchup=True`)<br/>3. Create materialized views | ⚠️ **Materialized view is blind between steps 1 and 3.** Any rows inserted into the source during this window are not captured. |
-| Subsequent `dbt run` | `ALTER TABLE ... MODIFY QUERY` | ✅ Safe. The materialized view is updated atomically. |
+| Subsequent `dbt run` | 1. `ALTER TABLE ... MODIFY SETTING` on the target table (if the model sets `settings`)<br/>2. `ALTER TABLE ... MODIFY QUERY` | ✅ Safe. The materialized view is updated atomically. |
 | `dbt run --full-refresh` | 1. Create backup table<br/>2. Insert data (if `catchup=True`)<br/>3. Drop materialized views<br/>4. Exchange tables<br/>5. Recreate materialized views | ⚠️ **Data inserted into the source between steps 2 and 5 will not appear in the new target table.** During the backfill (step 2), the existing materialized views keep writing to the old target table, which is discarded after the exchange. Between steps 3 and 5 the materialized views don't exist (they are "blind"). The window is therefore at least as long as the backfill takes. |
 
 Refreshable materialized views follow the same steps but have no insert trigger, so the "blind" windows above do not apply to them. Their initial data is described in [Initial data](#refreshable-initial-data).
