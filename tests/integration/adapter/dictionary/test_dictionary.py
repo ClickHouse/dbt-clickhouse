@@ -10,6 +10,9 @@ from dbt.tests.util import run_dbt
 
 from tests.integration.adapter.helpers import DEFAULT_RETRY_CONFIG, retry_until_assertion_passes
 
+# SEED_*_TYPE: seed column types are wider on v2 until #812 is fixed
+from tests.integration.adapter.v2_compatibility import SEED_INT_TYPE
+
 testing_s3 = os.environ.get('DBT_CH_TEST_INCLUDE_S3', '').lower() in ('1', 'true', 'yes')
 
 
@@ -223,7 +226,7 @@ class TestQueryDictionary:
         run_dbt(["seed"])
 
         result = project.run_sql("DESCRIBE TABLE people", fetch="all")
-        assert result[0][1] == "Int32"
+        assert result[0][1] == SEED_INT_TYPE
 
         run_dbt()
         result = project.run_sql("select count(distinct id) from hackers", fetch="all")

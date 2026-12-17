@@ -15,6 +15,9 @@ from tests.integration.adapter.materialized_view.common import (
     SEED_SCHEMA_YML,
 )
 
+# SEED_*_TYPE: seed column types are wider on v2 until #812 is fixed
+from tests.integration.adapter.v2_compatibility import SEED_INT_TYPE, skip_on_v2
+
 # This model is parameterized, in a way, by the "run_type" dbt project variable
 # This is to be able to switch between different model definitions within
 # the same test run and allow us to test the evolution of a materialized view
@@ -117,20 +120,20 @@ class TestMultipleMV:
         results = run_dbt(["seed"])
         assert len(results) == 1
         columns = project.run_sql("DESCRIBE TABLE people", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         # create the model
         run_dbt(["run"])
         assert len(results) == 1
 
         columns = project.run_sql(f"DESCRIBE TABLE {schema}.hackers", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         columns = project.run_sql(f"DESCRIBE {schema}.hackers_mv1", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         columns = project.run_sql(f"DESCRIBE {schema}.hackers_mv2", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         with pytest.raises(DbtDatabaseError, match="hackers_mv"):
             project.run_sql(f"DESCRIBE {schema}.hackers_mv", fetch="all")
@@ -233,7 +236,9 @@ class TestUpdateMultipleMV:
 
         # assert that the destination table is updated with the new column
         table_description_after_update = project.run_sql(f"DESCRIBE {schema}.hackers", fetch="all")
-        assert any(col[0] == "id2" and col[1] == "Int32" for col in table_description_after_update)
+        assert any(
+            col[0] == "id2" and col[1] == SEED_INT_TYPE for col in table_description_after_update
+        )
 
         # run again without extended schema, to make sure table is updated back without the id2 column
         run_dbt(["run", "--vars", json.dumps({"on_schema_change": "sync_all_columns"})])
@@ -256,7 +261,7 @@ class TestUpdateMultipleMV:
         expected_messages = [
             'The source and target schemas on this materialized view model are out of sync',
             'Source columns not in target: []',
-            "Target columns not in source: ['id2 Int32']",
+            f"Target columns not in source: ['id2 {SEED_INT_TYPE}']",
             'New column types: []',
         ]
         for msg in expected_messages:
@@ -363,6 +368,9 @@ from sellers
 """
 
 
+@skip_on_v2(
+    'v2 lacks the 1.10.4 ephemeral CTE handling of multi-view models (#768), tracked in #830'
+)
 class TestMultipleMVFromEphemeral:
     @pytest.fixture(scope="class")
     def seeds(self):

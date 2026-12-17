@@ -7,7 +7,11 @@ from clickhouse_connect.driver.httputil import all_managers, check_env_proxy, ge
 from dbt.adapters.__about__ import version as dbt_adapters_version
 from dbt.adapters.clickhouse import ClickHouseColumn
 from dbt.adapters.clickhouse.__version__ import version as dbt_clickhouse_version
-from dbt.adapters.clickhouse.dbclient import ChClientWrapper, ChRetryableException
+from dbt.adapters.clickhouse.dbclient import (
+    COLUMNS_IN_QUERY_SQL,
+    ChClientWrapper,
+    ChRetryableException,
+)
 from dbt.adapters.clickhouse.util import hide_stack_trace
 from dbt_common.exceptions import DbtDatabaseError
 
@@ -39,15 +43,9 @@ class ChHttpClient(ChClientWrapper):
 
     def columns_in_query(self, sql: str, **kwargs) -> List[ClickHouseColumn]:
         try:
-            query_result = self._client.query(
-                f"SELECT * FROM ( \n{sql} \n) LIMIT 0",
-                **kwargs,
-            )
+            query_result = self._client.query(COLUMNS_IN_QUERY_SQL.format(sql=sql), **kwargs)
             return [
-                ClickHouseColumn.create(name, ch_type.name)
-                for name, ch_type in zip(
-                    query_result.column_names, query_result.column_types, strict=True
-                )
+                ClickHouseColumn.create(name, ch_type) for name, ch_type in query_result.result_rows
             ]
         except DatabaseError as ex:
             err_msg = hide_stack_trace(ex)

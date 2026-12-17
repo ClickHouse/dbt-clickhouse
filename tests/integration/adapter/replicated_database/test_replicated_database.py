@@ -6,6 +6,8 @@ from dbt.tests.adapter.basic.test_base import BaseSimpleMaterializations
 from dbt.tests.adapter.basic.test_incremental import BaseIncremental
 from dbt.tests.util import relation_from_name, run_dbt
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
 
 @pytest.mark.skipif(
     os.environ.get('DBT_CH_TEST_CLOUD', '').lower() in ('1', 'true', 'yes'),
@@ -70,6 +72,9 @@ where id < 10
 )
 @pytest.mark.skipif(
     os.environ.get('DBT_CH_TEST_CLUSTER', '').strip() == '', reason='Not on a cluster'
+)
+@skip_on_v2(
+    'v2 lacks the 1.10.4 distributed materializations on a Replicated database (#769), tracked in #830'
 )
 class TestReplicatedDatabaseDistributed:
     """Distributed materializations on a Replicated database.

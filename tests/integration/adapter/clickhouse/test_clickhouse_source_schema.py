@@ -1,14 +1,16 @@
 import pytest
 from dbt.tests.util import run_dbt
 
-system_source_yml = """
+from tests.integration.adapter.v2_compatibility import is_dbt_v2
+
+# dbt core v2 does not map a source `database` onto the ClickHouse database: there the key is `schema`.
+system_source_yml = f"""
 version: 2
 sources:
   - name: system_source
-    database: system
+    {'schema' if is_dbt_v2() else 'database'}: system
     tables:
       - name: tables
-        database: system
 """
 
 
