@@ -60,8 +60,6 @@ class ClickHouseColumn(Column):
             data_t = self.fixedstring_type(self.string_size())
         elif self.is_string():
             data_t = self.string_type(self.string_size())
-        elif self.is_numeric():
-            data_t = self.numeric_type(self.dtype, self.numeric_precision, self.numeric_scale)
         else:
             data_t = self.dtype
 
