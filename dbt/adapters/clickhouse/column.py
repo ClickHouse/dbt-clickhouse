@@ -117,7 +117,9 @@ class ClickHouseColumn(Column):
 
     @classmethod
     def numeric_type(cls, dtype: str, precision: Any, scale: Any) -> str:
-        return f'Decimal({precision}, {scale})'
+        # Keep the type as written; the server already reports its canonical spelling
+        # for metadata, and contracts normalize other spellings through the server.
+        return dtype
 
     @classmethod
     def nested_type(cls, dtype: str, is_low_cardinality: bool, is_nullable: bool) -> str:
