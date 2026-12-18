@@ -60,8 +60,6 @@ class ClickHouseColumn(Column):
             data_t = self.fixedstring_type(self.string_size())
         elif self.is_string():
             data_t = self.string_type(self.string_size())
-        elif self.is_numeric():
-            data_t = self.numeric_type(self.dtype, self.numeric_precision, self.numeric_scale)
         else:
             data_t = self.dtype
 
@@ -117,9 +115,7 @@ class ClickHouseColumn(Column):
 
     @classmethod
     def numeric_type(cls, dtype: str, precision: Any, scale: Any) -> str:
-        # Keep the type as written; the server already reports its canonical spelling
-        # for metadata, and contracts normalize other spellings through the server.
-        return dtype
+        return f'Decimal({precision}, {scale})'
 
     @classmethod
     def nested_type(cls, dtype: str, is_low_cardinality: bool, is_nullable: bool) -> str:

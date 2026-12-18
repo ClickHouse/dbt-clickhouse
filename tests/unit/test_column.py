@@ -25,3 +25,8 @@ def test_decimal_data_type_keeps_spelling(dtype):
 
 def test_nullable_decimal_data_type_keeps_spelling():
     assert ClickHouseColumn('x', 'Nullable(Decimal64(4))').data_type == 'Nullable(Decimal64(4))'
+
+
+def test_numeric_type_builds_decimal_from_precision_and_scale():
+    # dbt's type_numeric macro calls numeric_type('numeric', 28, 6)
+    assert ClickHouseColumn.numeric_type('numeric', 28, 6) == 'Decimal(28, 6)'
