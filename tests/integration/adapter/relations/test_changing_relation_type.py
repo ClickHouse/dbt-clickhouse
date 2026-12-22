@@ -34,12 +34,17 @@ select {{ var('column', '1') }} as x
 """
 
 
-class TableToViewExchangeBase:
+_ON_CLUSTER_ONLY = pytest.mark.skipif(
+    os.environ.get('DBT_CH_TEST_CLUSTER', '').strip() == '', reason='Not on a cluster'
+)
+
+
+class TableToViewBase:
     @pytest.fixture(scope="class")
     def models(self):
         return {"table_to_view.sql": _TABLE_TO_VIEW_MODEL}
 
-    @pytest.fixture(autouse=True)
+    @pytest.fixture
     def require_exchange(self, project):
         db_engine = project.run_sql(
             f"select engine from system.databases where name = '{project.test_schema}'",
@@ -56,8 +61,29 @@ class TableToViewExchangeBase:
         )
         return dict(rows)
 
+    def _cluster_engines(self, project):
+        rows = project.run_sql(
+            "select name, engine, count() "
+            f"from clusterAllReplicas('{project.test_config['cluster']}', system.tables) "
+            f"where database = '{project.test_schema}' and name like 'table_to_view%' "
+            "group by name, engine",
+            fetch="all",
+        )
+        return {(name, engine): count for name, engine, count in rows}
 
-class TestTableToViewExchange(TableToViewExchangeBase):
+    def _create_on_cluster(self, project, name):
+        project.run_sql(
+            f"create table {project.test_schema}.{name} "
+            f"on cluster '{project.test_config['cluster']}' (x UInt8) engine MergeTree order by x"
+        )
+
+    def _run_local_only(self, materialized):
+        run_vars = {"materialized": materialized, "disable_on_cluster": True}
+        run_dbt(["run", "--full-refresh", "--vars", json.dumps(run_vars)])
+
+
+@pytest.mark.usefixtures("require_exchange")
+class TestTableToViewExchange(TableToViewBase):
     def test_failed_view_keeps_table(self, project):
         run_dbt(["run", "--vars", "materialized: table"])
 
@@ -76,12 +102,33 @@ class TestTableToViewExchange(TableToViewExchangeBase):
         assert self._engines(project) == {"table_to_view": "View"}
 
 
-@pytest.mark.skipif(
-    os.environ.get('DBT_CH_TEST_CLUSTER', '').strip() == '', reason='Not on a cluster'
-)
-class TestTableToViewExchangeDisableOnCluster(TableToViewExchangeBase):
-    def test_exchange_honours_disable_on_cluster(self, project):
-        for materialized in ("table", "view"):
-            run_vars = {"materialized": materialized, "disable_on_cluster": True}
-            run_dbt(["run", "--full-refresh", "--vars", json.dumps(run_vars)])
+@_ON_CLUSTER_ONLY
+@pytest.mark.usefixtures("require_exchange")
+class TestTableToViewExchangeDisableOnCluster(TableToViewBase):
+    def test_exchange_stays_local(self, project):
+        self._run_local_only("table")
+        # A stale backup on every node: only the local one may be dropped
+        self._create_on_cluster(project, "table_to_view__dbt_backup")
+        self._run_local_only("view")
         assert self._engines(project) == {"table_to_view": "View"}
+        assert self._cluster_engines(project) == {
+            ("table_to_view", "View"): 1,
+            ("table_to_view__dbt_backup", "MergeTree"): 2,
+        }
+
+
+@_ON_CLUSTER_ONLY
+class TestTableToViewDropDisableOnCluster(TableToViewBase):
+    @pytest.fixture(scope="class")
+    def test_config(self, test_config):
+        # copy, since the session-scoped config is shared with every other test module;
+        # Memory databases cannot exchange tables, so the table is dropped first
+        return {**test_config, "db_engine": "Memory"}
+
+    def test_drop_stays_local(self, project):
+        self._create_on_cluster(project, "table_to_view")
+        self._run_local_only("view")
+        assert self._cluster_engines(project) == {
+            ("table_to_view", "View"): 1,
+            ("table_to_view", "MergeTree"): 2,
+        }

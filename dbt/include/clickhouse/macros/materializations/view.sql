@@ -3,12 +3,11 @@
   {%- set existing_relation = load_cached_relation(this) -%}
   {%- set target_relation = this.incorporate(type='view') -%}
 
+  {#- DDL only targets relations derived from target_relation: unlike cached relations, they
+      honour disable_on_cluster. existing_relation is only used to inspect what is there. -#}
   {%- set replaces_table = existing_relation is not none and existing_relation.is_table -%}
   {%- set exchange_table = replaces_table and existing_relation.can_exchange -%}
-  {% if exchange_table %}
-    {%- set backup_relation = make_backup_relation(target_relation, 'view') -%}
-    {%- set preexisting_backup_relation = load_cached_relation(backup_relation) -%}
-  {% endif %}
+  {%- set backup_relation = make_backup_relation(target_relation, 'view') -%}
 
   {% set grant_config = config.get('grants') %}
 
@@ -32,18 +31,17 @@
   {% if exchange_table %}
     -- CREATE OR REPLACE VIEW cannot replace a table (ClickHouse 27.1+). Build the view under the
     -- backup name and exchange it in, so the table is kept if the view fails to build.
-    {{ drop_relation_if_exists(preexisting_backup_relation) }}
+    {{ drop_relation_if_exists(backup_relation) }}
     {% call statement('main') -%}
       {{ get_create_view_as_sql(backup_relation, sql) }}
     {%- endcall %}
-    {#- target_relation, unlike the cached existing_relation, honours disable_on_cluster -#}
     {% do exchange_tables_atomic(backup_relation, target_relation) %}
     {{ drop_relation_if_exists(backup_relation.incorporate(type='table')) }}
   {% else %}
     {% if replaces_table or (existing_relation is not none and not adapter.supports_atomic_exchange()) %}
       -- Drop first where CREATE OR REPLACE cannot be used: over a table that cannot be exchanged,
       -- or over any object without renameat2(RENAME_EXCHANGE) support (e.g. on NFS).
-      {{ drop_relation_if_exists(existing_relation) }}
+      {{ drop_relation_if_exists(target_relation.incorporate(type=existing_relation.type)) }}
     {% endif %}
     {% call statement('main') -%}
       {{ get_create_view_as_sql(target_relation, sql) }}
