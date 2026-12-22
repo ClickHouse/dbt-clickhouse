@@ -22,6 +22,8 @@ class TestReplicatedDatabaseSimpleMaterialization(BaseSimpleMaterializations):
         return {
             **test_config,
             "db_engine": "Replicated('/clickhouse/databases/{uuid}', '{shard}', '{replica}')",
+            # replacing a table with a view requires --full-refresh
+            "require_full_refresh": True,
         }
 
 

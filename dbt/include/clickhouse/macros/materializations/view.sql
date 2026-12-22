@@ -5,6 +5,11 @@
 
   {% set grant_config = config.get('grants') %}
 
+  {#- Replacing a table drops its data, which may not be rebuildable (e.g. incremental history). -#}
+  {% if existing_relation is not none and not existing_relation.is_view and not should_full_refresh() %}
+    {{ exceptions.relation_wrong_type(existing_relation, 'view') }}
+  {% endif %}
+
   {{ run_hooks(pre_hooks, inside_transaction=False) }}
 
   -- `BEGIN` happens here:
