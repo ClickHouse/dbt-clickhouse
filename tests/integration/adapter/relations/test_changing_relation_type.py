@@ -1,3 +1,6 @@
+import json
+
+import pytest
 from dbt.tests.adapter.relations.test_changing_relation_type import BaseChangeRelationTypeValidator
 from dbt.tests.util import run_dbt
 
@@ -21,3 +24,40 @@ class TestChangeRelationTypes(BaseChangeRelationTypeValidator):
             fetch="one",
         )[0]
         assert relation_type != "View"
+
+
+_TABLE_TO_VIEW_MODEL = """
+{{ config(materialized=var('materialized')) }}
+select {{ var('column', '1') }} as x
+"""
+
+
+class TestTableToViewExchange:
+    @pytest.fixture(scope="class")
+    def models(self):
+        return {"table_to_view.sql": _TABLE_TO_VIEW_MODEL}
+
+    def _engines(self, project):
+        rows = project.run_sql(
+            "select name, engine from system.tables "
+            f"where database = '{project.test_schema}' and name like 'table_to_view%'",
+            fetch="all",
+        )
+        return dict(rows)
+
+    def test_failed_view_keeps_table(self, project):
+        run_dbt(["run", "--vars", "materialized: table"])
+
+        # The view is built before the table is touched, so a broken query keeps the table
+        broken = {"materialized": "view", "column": "missing_column"}
+        run_dbt(["run", "--full-refresh", "--vars", json.dumps(broken)], expect_pass=False)
+        assert "MergeTree" in self._engines(project)["table_to_view"]
+        assert (
+            project.run_sql(
+                f"select count() from {project.test_schema}.table_to_view", fetch="one"
+            )[0]
+            == 1
+        )
+
+        run_dbt(["run", "--full-refresh", "--vars", "materialized: view"])
+        assert self._engines(project) == {"table_to_view": "View"}
