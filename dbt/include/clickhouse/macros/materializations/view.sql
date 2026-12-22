@@ -36,7 +36,8 @@
     {% call statement('main') -%}
       {{ get_create_view_as_sql(backup_relation, sql) }}
     {%- endcall %}
-    {% do exchange_tables_atomic(backup_relation, existing_relation) %}
+    {#- target_relation, unlike the cached existing_relation, honours disable_on_cluster -#}
+    {% do exchange_tables_atomic(backup_relation, target_relation) %}
     {{ drop_relation_if_exists(backup_relation.incorporate(type='table')) }}
   {% else %}
     {% if replaces_table or (existing_relation is not none and not adapter.supports_atomic_exchange()) %}

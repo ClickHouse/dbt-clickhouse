@@ -1,6 +1,8 @@
 import json
+import os
 
 import pytest
+from dbt.adapters.clickhouse.util import engine_can_atomic_exchange
 from dbt.tests.adapter.relations.test_changing_relation_type import BaseChangeRelationTypeValidator
 from dbt.tests.util import run_dbt
 
@@ -27,15 +29,24 @@ class TestChangeRelationTypes(BaseChangeRelationTypeValidator):
 
 
 _TABLE_TO_VIEW_MODEL = """
-{{ config(materialized=var('materialized')) }}
+{{ config(materialized=var('materialized'), disable_on_cluster=var('disable_on_cluster', false)) }}
 select {{ var('column', '1') }} as x
 """
 
 
-class TestTableToViewExchange:
+class TableToViewExchangeBase:
     @pytest.fixture(scope="class")
     def models(self):
         return {"table_to_view.sql": _TABLE_TO_VIEW_MODEL}
+
+    @pytest.fixture(autouse=True)
+    def require_exchange(self, project):
+        db_engine = project.run_sql(
+            f"select engine from system.databases where name = '{project.test_schema}'",
+            fetch="one",
+        )[0]
+        if not engine_can_atomic_exchange(db_engine):
+            pytest.skip(f"{db_engine} databases cannot exchange tables")
 
     def _engines(self, project):
         rows = project.run_sql(
@@ -45,6 +56,8 @@ class TestTableToViewExchange:
         )
         return dict(rows)
 
+
+class TestTableToViewExchange(TableToViewExchangeBase):
     def test_failed_view_keeps_table(self, project):
         run_dbt(["run", "--vars", "materialized: table"])
 
@@ -60,4 +73,15 @@ class TestTableToViewExchange:
         )
 
         run_dbt(["run", "--full-refresh", "--vars", "materialized: view"])
+        assert self._engines(project) == {"table_to_view": "View"}
+
+
+@pytest.mark.skipif(
+    os.environ.get('DBT_CH_TEST_CLUSTER', '').strip() == '', reason='Not on a cluster'
+)
+class TestTableToViewExchangeDisableOnCluster(TableToViewExchangeBase):
+    def test_exchange_honours_disable_on_cluster(self, project):
+        for materialized in ("table", "view"):
+            run_vars = {"materialized": materialized, "disable_on_cluster": True}
+            run_dbt(["run", "--full-refresh", "--vars", json.dumps(run_vars)])
         assert self._engines(project) == {"table_to_view": "View"}
