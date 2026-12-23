@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Optional, Tuple, Union
 
 from dbt.adapters.clickhouse.dbclient import ChRetryableException, get_db_client
 from dbt.adapters.clickhouse.logger import logger
+from dbt.adapters.clickhouse.usage_stats import UsageStatsReporter
 from dbt.adapters.contracts.connection import AdapterResponse, Connection
 from dbt.adapters.events.types import SQLQuery, SQLQueryStatus
 from dbt.adapters.sql import SQLConnectionManager
@@ -27,6 +28,10 @@ class ClickHouseConnectionManager(SQLConnectionManager):
     """
 
     TYPE = 'clickhouse'
+
+    def __init__(self, profile, mp_context) -> None:
+        super().__init__(profile, mp_context)
+        self.usage_stats = UsageStatsReporter(profile)
 
     @contextmanager
     def exception_handler(self, sql):
@@ -61,6 +66,10 @@ class ClickHouseConnectionManager(SQLConnectionManager):
         logger.debug('Cancelling query \'{}\'', connection_name)
         connection.handle.close()
         logger.debug('Cancel query \'{}\'', connection_name)
+
+    def cleanup_all(self) -> None:
+        super().cleanup_all()
+        self.usage_stats.flush()
 
     def release(self):
         # Default: keep the connection open (historical behavior). With
@@ -116,6 +125,7 @@ class ClickHouseConnectionManager(SQLConnectionManager):
         sql = self._add_query_comment(sql)
         conn = self.get_thread_connection()
         client = conn.handle
+        self.usage_stats.report(client)
 
         query_id = str(uuid.uuid4())
         with self.exception_handler(sql):
