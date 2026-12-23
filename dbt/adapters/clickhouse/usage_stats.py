@@ -113,6 +113,8 @@ def is_enabled(flags: Any) -> bool:
     # `dbt debug` hands the adapter a bare profile, and code embedding dbt may pass a plain
     # Namespace. Without the resolved flag an opt-out made on the command line or in
     # dbt_project.yml is invisible, so nothing is sent. dbt sends nothing there either.
+    # Known limitation: `dbt retry` rebuilds its flags from the previous command's
+    # run_results.json, so this is the setting of that command, not of the retry.
     return bool(getattr(flags, 'SEND_ANONYMOUS_USAGE_STATS', False))
 
 
