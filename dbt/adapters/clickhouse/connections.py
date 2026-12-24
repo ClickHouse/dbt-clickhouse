@@ -125,12 +125,6 @@ class ClickHouseConnectionManager(SQLConnectionManager):
         sql = self._add_query_comment(sql)
         conn = self.get_thread_connection()
         client = conn.handle
-        # On which situations the usage is sent:
-        # - Every dbt command that runs a statement reports from here: run, build, test...
-        # - Parse, list, deps and clean never reach ClickHouse, and debug carries no dbt flags, so they report nothing.
-        # - Known limitation: get_column_schema_from_query queries through the client directly,
-        #     so an invocation that runs nothing else is missed. That would be fix once
-        #     get_column_schema_from_query go through _run_statement like any other query.
         self.usage_stats.report(client)
 
         query_id = str(uuid.uuid4())

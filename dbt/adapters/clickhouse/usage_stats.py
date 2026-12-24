@@ -52,6 +52,14 @@ class UsageStatsReporter:
 
     def report(self, client: Any) -> None:
         """Send the event on the first call, given an open ClickHouse client."""
+        # On which situations the usage is sent:
+        # - Every dbt command that runs a statement reports, as this is called from the
+        #     connection manager's _run_statement: run, build, test...
+        # - Parse, list, deps and clean never reach ClickHouse, and debug carries no dbt flags,
+        #     so they report nothing.
+        # - Known limitation: get_column_schema_from_query queries through the client directly,
+        #     so an invocation that runs nothing else is missed. That would be fix once
+        #     get_column_schema_from_query go through _run_statement like any other query.
         with self._lock:
             if self._reported:
                 return
