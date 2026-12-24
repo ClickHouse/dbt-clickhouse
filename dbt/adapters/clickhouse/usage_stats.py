@@ -79,17 +79,18 @@ def _start_sending(config: Any, client: Any) -> Optional[threading.Thread]:
         if endpoint is None:
             return None
         params = build_params(config, client, flags)
-        logger.debug(f'Sending anonymous usage statistics to {endpoint}: {params}')
+        url = _build_url(endpoint, params)
+        logger.debug(f'Sending anonymous usage statistics: {params}')
         sender = threading.Thread(
             target=_send,
-            args=(f'{endpoint}?{urllib.parse.urlencode(params)}',),
+            args=(url,),
             name='clickhouse-usage-stats',
             daemon=True,
         )
         sender.start()
         return sender
     except Exception as ex:
-        logger.debug(f'Skipped anonymous usage statistics: {ex}')
+        logger.debug(f'Skipped anonymous usage statistics: {type(ex).__name__}')
         return None
 
 
@@ -102,17 +103,26 @@ def is_enabled(flags: Any) -> bool:
     # `dbt debug` hands the adapter a bare profile, and code embedding dbt may pass a plain
     # Namespace. Without the resolved flag an opt-out made on the command line or in
     # dbt_project.yml is invisible, so nothing is sent. dbt sends nothing there either.
-    # Known limitation: `dbt retry` rebuilds its flags from the previous command's
-    # run_results.json, so this is the setting of that command, not of the retry.
+    # Accepted limitation for `dbt retry`: dbt-core rebuilds its flags from the
+    # previous command's run_results.json, so the adapter inherits that command's
+    # telemetry preference even if it changes on retry.
     return bool(getattr(flags, 'SEND_ANONYMOUS_USAGE_STATS', False))
 
 
-def resolve_endpoint() -> Optional[str]:
-    endpoint = os.environ.get(ENDPOINT_ENV, '').strip() or DEFAULT_ENDPOINT
+def resolve_endpoint() -> Optional[urllib.parse.SplitResult]:
+    endpoint = urllib.parse.urlsplit(os.environ.get(ENDPOINT_ENV, '').strip() or DEFAULT_ENDPOINT)
     # urlopen would also follow file:// and ftp:// URLs
-    if urllib.parse.urlsplit(endpoint).scheme not in ('http', 'https'):
+    if endpoint.scheme not in ('http', 'https') or not endpoint.hostname:
         return None
     return endpoint
+
+
+def _build_url(endpoint: urllib.parse.SplitResult, params: Dict[str, str]) -> str:
+    # Preserve repeated and blank endpoint parameters. Telemetry fields take precedence.
+    existing = urllib.parse.parse_qsl(endpoint.query, keep_blank_values=True)
+    query = [(key, value) for key, value in existing if key not in params]
+    query.extend(params.items())
+    return endpoint._replace(query=urllib.parse.urlencode(query), fragment='').geturl()
 
 
 def build_params(config: Any, client: Any, flags: Any) -> Dict[str, str]:
@@ -208,4 +218,5 @@ def _send(url: str) -> None:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS):
             pass
     except Exception as ex:
-        logger.debug(f'Failed to send anonymous usage statistics: {ex}')
+        # Exception messages can include the endpoint and its query credentials.
+        logger.debug(f'Failed to send anonymous usage statistics: {type(ex).__name__}')

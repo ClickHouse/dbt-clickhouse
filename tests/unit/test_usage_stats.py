@@ -3,7 +3,7 @@ from argparse import Namespace
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from types import SimpleNamespace
 from unittest.mock import MagicMock
-from urllib.parse import parse_qsl, urlsplit
+from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 import dbt.flags
 import pytest
@@ -369,6 +369,35 @@ class TestEndpoint:
 
         assert sent[0].startswith('http://localhost:1/capture?')
 
+    def test_override_preserves_query_and_telemetry_fields(self, sent, monkeypatch):
+        _report(_config(), _client())
+        expected = parse_qs(urlsplit(sent[0]).query, keep_blank_values=True)
+        monkeypatch.setenv(
+            usage_stats.ENDPOINT_ENV,
+            'https://example.com/data?tenant=a%26b&tag=one&tag=two&empty=&activity_type=old#part',
+        )
+
+        _report(_config(), _client())
+
+        url = urlsplit(sent[1])
+        assert url.fragment == ''
+        assert parse_qs(url.query, keep_blank_values=True) == {
+            **expected,
+            'tenant': ['a&b'],
+            'tag': ['one', 'two'],
+            'empty': [''],
+        }
+
+    def test_override_is_not_logged(self, sent, monkeypatch):
+        debug = MagicMock()
+        monkeypatch.setattr(usage_stats.logger, 'debug', debug)
+        monkeypatch.setenv(usage_stats.ENDPOINT_ENV, 'https://example.com/data?token=secret_token')
+
+        _report(_config(), _client())
+
+        assert _params(sent[0])['token'] == 'secret_token'
+        assert 'secret_token' not in str(debug.call_args_list)
+
     def test_non_http_override_sends_nothing(self, sent, monkeypatch):
         monkeypatch.setenv(usage_stats.ENDPOINT_ENV, 'file:///etc/passwd')
 
@@ -378,6 +407,18 @@ class TestEndpoint:
 
 
 class TestFailuresNeverRaise:
+    def test_request_error_does_not_log_endpoint(self, monkeypatch):
+        url = 'http://127.0.0.1:1/data?token=secret_token'
+        debug = MagicMock()
+        monkeypatch.setattr(usage_stats.logger, 'debug', debug)
+        monkeypatch.setattr(
+            usage_stats.urllib.request, 'urlopen', MagicMock(side_effect=OSError(url))
+        )
+
+        usage_stats._send(url)
+
+        assert 'secret_token' not in str(debug.call_args_list)
+
     def test_building_the_event_fails(self, sent, monkeypatch):
         monkeypatch.setattr(usage_stats, 'build_params', MagicMock(side_effect=RuntimeError))
 
@@ -420,7 +461,7 @@ def http_server():
 
 def test_event_reaches_the_endpoint_from_a_daemon_thread(http_server, monkeypatch):
     monkeypatch.delenv('DO_NOT_TRACK', raising=False)
-    monkeypatch.setenv(usage_stats.ENDPOINT_ENV, http_server.url)
+    monkeypatch.setenv(usage_stats.ENDPOINT_ENV, f'{http_server.url}?tenant=example#part')
 
     sender = _report(_config(), _client())._sender
 
@@ -428,5 +469,6 @@ def test_event_reaches_the_endpoint_from_a_daemon_thread(http_server, monkeypatc
     assert sender.daemon
     sender.join(timeout=5)
     path, headers = http_server.requests[0]
+    assert _params(path)['tenant'] == 'example'
     assert _params(path)['activity_type'] == 'dbt-clickhouse'
     assert headers['User-Agent'] == f'dbt-clickhouse/{dbt_clickhouse_version}'
