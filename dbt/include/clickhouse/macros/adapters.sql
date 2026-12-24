@@ -140,8 +140,10 @@
 {% macro exchange_tables_atomic(old_relation, target_relation, obj_types='TABLES') %}
 
   {%- if adapter.get_clickhouse_cluster_name() is not none and obj_types == 'TABLES' and 'Replicated' in engine_clause() %}
+    {#- LIGHTWEIGHT: wait for data parts only. The live table is dropped right after the swap, so waiting
+        for its merges and mutations is pointless and can exceed receive_timeout. -#}
     {%- call statement('exchange_table_sync_replica') -%}
-      SYSTEM SYNC REPLICA  {{ on_cluster_clause(target_relation) }} {{ target_relation.schema }}.{{ target_relation.identifier }}
+      SYSTEM SYNC REPLICA  {{ on_cluster_clause(target_relation) }} {{ target_relation.schema }}.{{ target_relation.identifier }} LIGHTWEIGHT
     {% endcall %}
   {%- endif %}
   {%- call statement('exchange_tables_atomic') -%}
