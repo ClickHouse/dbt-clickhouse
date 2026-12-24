@@ -101,9 +101,7 @@ def is_enabled(flags: Any) -> bool:
     option, DBT_SEND_ANONYMOUS_USAGE_STATS, dbt_project.yml and dbt's default of sending."""
     if os.environ.get('DO_NOT_TRACK', '').lower() in _DO_NOT_TRACK_VALUES:
         return False
-    # `dbt debug` hands the adapter a bare profile, and code embedding dbt may pass a plain
-    # Namespace. Without the resolved flag an opt-out made on the command line or in
-    # dbt_project.yml is invisible, so nothing is sent. dbt sends nothing there either.
+    # No flag means an opt-out could not be seen, so nothing is sent
     # Accepted limitation for `dbt retry`: dbt-core rebuilds its flags from the
     # previous command's run_results.json, so the adapter inherits that command's
     # telemetry preference even if it changes on retry.
