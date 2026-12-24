@@ -16,8 +16,7 @@ from typing import Any, Dict, Optional
 from dbt.adapters.clickhouse.__version__ import version as dbt_clickhouse_version
 from dbt.adapters.clickhouse.logger import logger
 
-DEFAULT_ENDPOINT = 'https://telemetry.clickhouse.com/data'
-ENDPOINT_ENV = 'CLICKHOUSE_TELEMETRY_ENDPOINT'
+ENDPOINT = 'https://telemetry.clickhouse.com/data'
 TIMEOUT_SECONDS = 3
 FLUSH_TIMEOUT_SECONDS = 1
 UNKNOWN = 'unknown'
@@ -53,8 +52,6 @@ class UsageStatsReporter:
 
     def report(self, client: Any) -> None:
         """Send the event on the first call, given an open ClickHouse client."""
-        if self._reported:
-            return
         with self._lock:
             if self._reported:
                 return
@@ -75,22 +72,18 @@ def _start_sending(config: Any, client: Any) -> Optional[threading.Thread]:
         flags = getattr(config, 'args', None)
         if not is_enabled(flags):
             return None
-        endpoint = resolve_endpoint()
-        if endpoint is None:
-            return None
         params = build_params(config, client, flags)
-        url = _build_url(endpoint, params)
         logger.debug(f'Sending anonymous usage statistics: {params}')
         sender = threading.Thread(
             target=_send,
-            args=(url,),
+            args=(f'{ENDPOINT}?{urllib.parse.urlencode(params)}',),
             name='clickhouse-usage-stats',
             daemon=True,
         )
         sender.start()
         return sender
     except Exception as ex:
-        logger.debug(f'Skipped anonymous usage statistics: {type(ex).__name__}')
+        logger.debug(f'Skipped anonymous usage statistics: {ex}')
         return None
 
 
@@ -107,22 +100,6 @@ def is_enabled(flags: Any) -> bool:
     # previous command's run_results.json, so the adapter inherits that command's
     # telemetry preference even if it changes on retry.
     return bool(getattr(flags, 'SEND_ANONYMOUS_USAGE_STATS', False))
-
-
-def resolve_endpoint() -> Optional[urllib.parse.SplitResult]:
-    endpoint = urllib.parse.urlsplit(os.environ.get(ENDPOINT_ENV, '').strip() or DEFAULT_ENDPOINT)
-    # urlopen would also follow file:// and ftp:// URLs
-    if endpoint.scheme not in ('http', 'https') or not endpoint.hostname:
-        return None
-    return endpoint
-
-
-def _build_url(endpoint: urllib.parse.SplitResult, params: Dict[str, str]) -> str:
-    # Preserve repeated and blank endpoint parameters. Telemetry fields take precedence.
-    existing = urllib.parse.parse_qsl(endpoint.query, keep_blank_values=True)
-    query = [(key, value) for key, value in existing if key not in params]
-    query.extend(params.items())
-    return endpoint._replace(query=urllib.parse.urlencode(query), fragment='').geturl()
 
 
 def build_params(config: Any, client: Any, flags: Any) -> Dict[str, str]:
@@ -218,5 +195,4 @@ def _send(url: str) -> None:
         with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS):
             pass
     except Exception as ex:
-        # Exception messages can include the endpoint and its query credentials.
-        logger.debug(f'Failed to send anonymous usage statistics: {type(ex).__name__}')
+        logger.debug(f'Failed to send anonymous usage statistics: {ex}')
