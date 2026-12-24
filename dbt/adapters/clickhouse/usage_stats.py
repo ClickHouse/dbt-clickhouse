@@ -26,7 +26,7 @@ UNKNOWN = 'unknown'
 _DO_NOT_TRACK_VALUES = ('1', 't', 'true', 'y', 'yes')
 
 # Only the presence of these variables is read, never their values
-_MANAGED_PLATFORM_ENV = (
+_ORCHESTRATOR_ENV = (
     ('airflow', ('AIRFLOW_CTX_DAG_ID',)),
     ('prefect', ('PREFECT__FLOW_RUN_ID',)),
     ('github_actions', ('GITHUB_ACTIONS',)),
@@ -36,17 +36,6 @@ _MANAGED_PLATFORM_ENV = (
 _DATABASE_ENGINES = {
     name.lower(): name for name in ('Atomic', 'Replicated', 'Shared', 'Ordinary', 'Lazy', 'Memory')
 }
-
-_MATERIALIZATIONS = (
-    'view',
-    'table',
-    'incremental',
-    'ephemeral',
-    'materialized_view',
-    'distributed_table',
-    'distributed_incremental',
-    'dictionary',
-)
 
 _CLIENT_PACKAGES = {'http': 'clickhouse-connect', 'native': 'clickhouse-driver'}
 
@@ -133,20 +122,21 @@ def build_params(config: Any, client: Any, flags: Any) -> Dict[str, str]:
     return {
         'activity_type': 'dbt-clickhouse',
         'connector_version': dbt_clickhouse_version,
-        'event_type': command if isinstance(command, str) and command else UNKNOWN,
-        'connector_platform_version': _package_version('dbt-core'),
-        'language_version': platform.python_version(),
-        'client_version': _package_version(_CLIENT_PACKAGES.get(driver)),
-        'server_version': str(getattr(client, 'server_version', None) or UNKNOWN),
+        'dbt_command': command if isinstance(command, str) and command else UNKNOWN,
+        'dbt_core_version': _package_version('dbt-core'),
+        'python_version': platform.python_version(),
+        'driver_version': _package_version(_CLIENT_PACKAGES.get(driver)),
+        'clickhouse_version': str(getattr(client, 'server_version', None) or UNKNOWN),
         'os': platform.system() or UNKNOWN,
         'run_type': 'test' if _is_test_run() else UNKNOWN,
-        'managed_platform': _managed_platform(),
-        'workflow_hash': _project_hash(config),
+        'orchestrator': _orchestrator(),
+        'project_id': _project_id(config),
         'driver': driver,
+        'clickhouse_cloud': str(_is_clickhouse_cloud(credentials)).lower(),
         'database_engine': _database_engine(credentials),
-        'cluster': str(bool((credentials.cluster or '').strip())).lower(),
+        'cluster_configured': str(bool((credentials.cluster or '').strip())).lower(),
         'cluster_mode': str(bool(credentials.cluster_mode)).lower(),
-        **_model_counts(config),
+        'model_count': _model_count(config),
     }
 
 
@@ -164,17 +154,22 @@ def _is_test_run() -> bool:
     return 'PYTEST_CURRENT_TEST' in os.environ or 'pytest' in sys.modules
 
 
-def _managed_platform() -> str:
-    for name, variables in _MANAGED_PLATFORM_ENV:
+def _orchestrator() -> str:
+    for name, variables in _ORCHESTRATOR_ENV:
         if any(variable in os.environ for variable in variables):
             return name
     return UNKNOWN
 
 
-def _project_hash(config: Any) -> str:
+def _project_id(config: Any) -> str:
     # dbt's own anonymous project id, as in manifest.json `metadata.project_id`
     hashed_name = getattr(config, 'hashed_name', None)
     return hashed_name() if callable(hashed_name) else UNKNOWN
+
+
+def _is_clickhouse_cloud(credentials: Any) -> bool:
+    host = (credentials.host or '').lower().rstrip('.')
+    return host.endswith('.clickhouse.cloud') or _database_engine(credentials) == 'Shared'
 
 
 def _database_engine(credentials: Any) -> str:
@@ -186,30 +181,23 @@ def _database_engine(credentials: Any) -> str:
     return _DATABASE_ENGINES.get(engine, 'other')
 
 
-def _model_counts(config: Any) -> Dict[str, str]:
-    """Models of the root project, in total and by materialization. Packages are left out."""
-    keys = ('models', *(f'models_{name}' for name in _MATERIALIZATIONS), 'models_other')
+def _model_count(config: Any) -> str:
+    """Models of the root project. Packages are left out."""
     try:
-        counts = dict.fromkeys(keys, 0)
-        for node in _manifest_nodes():
-            if str(node.resource_type) != 'model' or node.package_name != config.project_name:
-                continue
-            materialized = node.config.materialized
-            counts['models'] += 1
-            # A custom materialization has a user-chosen name
-            suffix = materialized if materialized in _MATERIALIZATIONS else 'other'
-            counts[f'models_{suffix}'] += 1
-        return {key: str(count) for key, count in counts.items()}
+        # dbt-core hands the adapter its whole manifest as the macro resolver. Its `nodes`
+        # are not part of that contract, so they may be missing.
+        from dbt.adapters.factory import get_adapter_by_type
+
+        nodes = get_adapter_by_type('clickhouse').get_macro_resolver().nodes.values()
+        return str(
+            sum(
+                1
+                for node in nodes
+                if str(node.resource_type) == 'model' and node.package_name == config.project_name
+            )
+        )
     except Exception:
-        return dict.fromkeys(keys, UNKNOWN)
-
-
-def _manifest_nodes() -> Any:
-    # dbt-core hands the adapter its whole manifest as the macro resolver. Its `nodes` are
-    # not part of that contract, so callers must cope with them missing.
-    from dbt.adapters.factory import get_adapter_by_type
-
-    return get_adapter_by_type('clickhouse').get_macro_resolver().nodes.values()
+        return UNKNOWN
 
 
 def _send(url: str) -> None:

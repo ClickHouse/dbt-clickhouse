@@ -81,7 +81,7 @@ def _params(url):
 
 
 class TestPayload:
-    def test_params_follow_the_shared_connector_contract(self, sent):
+    def test_params_sent(self, sent):
         _report(_config(), _client())
 
         assert len(sent) == 1
@@ -90,41 +90,34 @@ class TestPayload:
         assert list(params) == [
             'activity_type',
             'connector_version',
-            'event_type',
-            'connector_platform_version',
-            'language_version',
-            'client_version',
-            'server_version',
+            'dbt_command',
+            'dbt_core_version',
+            'python_version',
+            'driver_version',
+            'clickhouse_version',
             'os',
             'run_type',
-            'managed_platform',
-            'workflow_hash',
+            'orchestrator',
+            'project_id',
             'driver',
+            'clickhouse_cloud',
             'database_engine',
-            'cluster',
+            'cluster_configured',
             'cluster_mode',
-            'models',
-            'models_view',
-            'models_table',
-            'models_incremental',
-            'models_ephemeral',
-            'models_materialized_view',
-            'models_distributed_table',
-            'models_distributed_incremental',
-            'models_dictionary',
-            'models_other',
+            'model_count',
         ]
         assert params['activity_type'] == 'dbt-clickhouse'
         assert params['connector_version'] == dbt_clickhouse_version
-        assert params['event_type'] == 'run'
-        assert params['server_version'] == '26.3.1.1'
+        assert params['dbt_command'] == 'run'
+        assert params['clickhouse_version'] == '26.3.1.1'
         assert params['run_type'] == 'test'
-        assert params['workflow_hash'] == 'd41d8cd98f00b204e9800998ecf8427e'
+        assert params['project_id'] == 'd41d8cd98f00b204e9800998ecf8427e'
         assert params['driver'] == 'http'
+        assert params['clickhouse_cloud'] == 'false'
         assert usage_stats.UNKNOWN not in (
-            params['connector_platform_version'],
-            params['language_version'],
-            params['client_version'],
+            params['dbt_core_version'],
+            params['python_version'],
+            params['driver_version'],
             params['os'],
         )
 
@@ -137,7 +130,7 @@ class TestPayload:
     def test_every_param_is_sent_when_nothing_is_known(self, sent, monkeypatch):
         monkeypatch.delitem(usage_stats.sys.modules, 'pytest')
         monkeypatch.delenv('PYTEST_CURRENT_TEST', raising=False)
-        for _, variables in usage_stats._MANAGED_PLATFORM_ENV:
+        for _, variables in usage_stats._ORCHESTRATOR_ENV:
             for variable in variables:
                 monkeypatch.delenv(variable, raising=False)
         flags = SimpleNamespace(SEND_ANONYMOUS_USAGE_STATS=True)
@@ -147,15 +140,28 @@ class TestPayload:
 
         params = _params(sent[0])
         for key in (
-            'event_type',
-            'client_version',
-            'server_version',
+            'dbt_command',
+            'driver_version',
+            'clickhouse_version',
             'run_type',
-            'managed_platform',
-            'workflow_hash',
+            'orchestrator',
+            'project_id',
             'driver',
         ):
             assert params[key] == usage_stats.UNKNOWN
+
+    @pytest.mark.parametrize(
+        'credentials,expected',
+        [
+            ({'host': 'abc123.eu-west-1.aws.clickhouse.cloud'}, 'true'),
+            ({'database_engine': 'Shared'}, 'true'),
+            ({'host': 'clickhouse.cloud.example.com'}, 'false'),
+        ],
+    )
+    def test_clickhouse_cloud(self, sent, credentials, expected):
+        _report(_config(**credentials), _client())
+
+        assert _params(sent[0])['clickhouse_cloud'] == expected
 
     @pytest.mark.parametrize(
         'database_engine,expected',
@@ -189,56 +195,8 @@ class TestPayload:
         _report(_config(**credentials), _client())
 
         params = _params(sent[0])
-        assert (params['cluster'], params['cluster_mode']) == (cluster, cluster_mode)
+        assert (params['cluster_configured'], params['cluster_mode']) == (cluster, cluster_mode)
         assert 'secret_cluster' not in sent[0]
-
-    def test_models_are_counted_by_materialization_for_the_root_project(self, sent, monkeypatch):
-        def node(materialized, resource_type='model', package_name=SECRETS['project_name']):
-            return SimpleNamespace(
-                name='secret_model',
-                resource_type=resource_type,
-                package_name=package_name,
-                config=SimpleNamespace(materialized=materialized),
-            )
-
-        nodes = [
-            node('table'),
-            node('table'),
-            node('incremental'),
-            node('distributed_incremental'),
-            node('secret_materialization'),
-            node('view', package_name='some_package'),
-            node('seed', resource_type='seed'),
-            node('test', resource_type='test'),
-        ]
-        monkeypatch.setattr(usage_stats, '_manifest_nodes', lambda: nodes)
-
-        _report(_config(), _client())
-
-        params = _params(sent[0])
-        counts = {key: value for key, value in params.items() if key.startswith('models')}
-        assert counts == {
-            'models': '5',
-            'models_view': '0',
-            'models_table': '2',
-            'models_incremental': '1',
-            'models_ephemeral': '0',
-            'models_materialized_view': '0',
-            'models_distributed_table': '0',
-            'models_distributed_incremental': '1',
-            'models_dictionary': '0',
-            'models_other': '1',
-        }
-        assert 'secret' not in sent[0].lower()
-
-    def test_model_counts_are_unknown_without_a_manifest(self, sent, monkeypatch):
-        monkeypatch.setattr(usage_stats, '_manifest_nodes', MagicMock(side_effect=AttributeError))
-
-        _report(_config(), _client())
-
-        params = _params(sent[0])
-        assert {v for k, v in params.items() if k.startswith('models')} == {usage_stats.UNKNOWN}
-        assert params['event_type'] == 'run'
 
     def test_run_type_is_test_with_only_the_pytest_marker_variable(self, sent, monkeypatch):
         monkeypatch.delitem(usage_stats.sys.modules, 'pytest')
@@ -248,12 +206,12 @@ class TestPayload:
 
         assert _params(sent[0])['run_type'] == 'test'
 
-    def test_managed_platform_from_environment(self, sent, monkeypatch):
+    def test_orchestrator_from_environment(self, sent, monkeypatch):
         monkeypatch.setenv('AIRFLOW_CTX_DAG_ID', 'secret_dag')
 
         _report(_config(), _client())
 
-        assert _params(sent[0])['managed_platform'] == 'airflow'
+        assert _params(sent[0])['orchestrator'] == 'airflow'
         assert 'secret_dag' not in sent[0]
 
     def test_native_driver_reports_clickhouse_driver_version(self, sent):
@@ -261,7 +219,33 @@ class TestPayload:
 
         _report(_config(driver='native'), _client())
 
-        assert _params(sent[0])['client_version'] == version('clickhouse-driver')
+        assert _params(sent[0])['driver_version'] == version('clickhouse-driver')
+
+    def test_models_of_the_root_project_are_counted(self, sent, monkeypatch):
+        def node(resource_type='model', package_name=SECRETS['project_name']):
+            return SimpleNamespace(
+                name='secret_model', resource_type=resource_type, package_name=package_name
+            )
+
+        nodes = [node(), node(), node(package_name='some_package'), node('seed'), node('test')]
+        adapter = MagicMock()
+        adapter.get_macro_resolver.return_value.nodes = dict(enumerate(nodes))
+        monkeypatch.setattr('dbt.adapters.factory.get_adapter_by_type', lambda _: adapter)
+
+        _report(_config(), _client())
+
+        assert _params(sent[0])['model_count'] == '2'
+        assert 'secret' not in sent[0].lower()
+
+    def test_model_count_is_unknown_without_a_manifest(self, sent, monkeypatch):
+        monkeypatch.setattr(
+            'dbt.adapters.factory.get_adapter_by_type', MagicMock(side_effect=KeyError)
+        )
+
+        _report(_config(), _client())
+
+        assert _params(sent[0])['model_count'] == usage_stats.UNKNOWN
+        assert _params(sent[0])['dbt_command'] == 'run'
 
 
 class TestOncePerInvocation:
@@ -307,7 +291,7 @@ class TestOncePerInvocation:
         manager.execute('SELECT 2')
 
         assert len(sent) == 1
-        assert _params(sent[0])['server_version'] == '26.3.1.1'
+        assert _params(sent[0])['clickhouse_version'] == '26.3.1.1'
 
     def test_each_connection_manager_reports(self, sent):
         # dbt builds a new adapter and connection manager for every invocation
