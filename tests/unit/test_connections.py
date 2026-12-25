@@ -1,9 +1,11 @@
 import uuid
 from unittest.mock import MagicMock, patch
 
+import pytest
 from dbt.adapters.clickhouse.connections import ClickHouseConnectionManager
 from dbt.adapters.events.types import SQLQuery, SQLQueryStatus
 from dbt.adapters.sql import SQLConnectionManager
+from dbt_common.exceptions import DbtRuntimeError
 
 
 def _make_manager_with_client(mock_client):
@@ -111,6 +113,23 @@ class TestSqlQueryEvents:
         assert query_event.sql == 'INSERT INTO t VALUES (1)'
         assert isinstance(status_event, SQLQueryStatus)
         assert status_event.query_id == mock_client.command.call_args.kwargs['query_id']
+
+    @pytest.mark.parametrize('fetch', [False, True])
+    def test_failed_statement_logs_query_id_and_preserves_error(self, mock_fire_event, fetch):
+        mock_client = MagicMock()
+        statement = mock_client.query if fetch else mock_client.command
+        failure = RuntimeError('synthetic statement failure')
+        statement.side_effect = failure
+
+        with pytest.raises(DbtRuntimeError, match='synthetic statement failure') as error:
+            _make_manager_with_client(mock_client).execute('SELECT 1', fetch=fetch)
+
+        assert error.value.__cause__ is failure
+        query_event, status_event = _fired_events(mock_fire_event)
+        assert isinstance(query_event, SQLQuery)
+        assert isinstance(status_event, SQLQueryStatus)
+        assert status_event.status == 'ERROR'
+        assert status_event.query_id == statement.call_args.kwargs['query_id']
 
     def test_add_query_abridges_logged_sql(self, mock_fire_event):
         mock_client = MagicMock()
