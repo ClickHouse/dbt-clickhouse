@@ -268,6 +268,9 @@
         select 1
       {%- endcall %}
 
+      {#- Before the column changes: a refused setting stops the run before it changes the table or the views -#}
+      {{ clickhouse__modify_target_table_settings(target_relation, cluster_clause) }}
+
        {%- set on_schema_change = incremental_validate_on_schema_change(config.get('on_schema_change'), default='ignore') -%}
        {{ log('on_schema_change strategy for destination table of  MV: ' + on_schema_change, info=True) }}
        {%- if on_schema_change != 'ignore' -%}
@@ -449,6 +452,30 @@
     {%- set modify_refresh_clause = refreshable_mv_clause() -%}
     {% call statement('modify refresh of existing mv: ' ~ mv_relation.name) -%}
       alter table {{ mv_relation }} {{ cluster_clause }} modify {{ modify_refresh_clause }}
+    {%- endcall %}
+  {%- endif -%}
+{% endmacro %}
+
+{#-
+  Applies the table settings of the model to the existing target table in place via
+  ALTER TABLE ... MODIFY SETTING (https://github.com/ClickHouse/dbt-clickhouse/issues/608).
+  Like MODIFY REFRESH, the statement is issued on every run without diffing against the
+  deployed settings: ClickHouse accepts an unchanged value of a readonly setting that the table
+  already has, and a readonly setting (for example index_granularity) that is changed or added
+  fails with READONLY_SETTING, so the user runs --full-refresh to apply it. A setting removed
+  from the config is not reset, because the deployed settings also hold the settings that the
+  adapter and ClickHouse add. The statement is sent only for engines of the MergeTree family:
+  Log, Distributed, Set and Join accept a SETTINGS clause on create but refuse the ALTER.
+-#}
+{% macro clickhouse__modify_target_table_settings(target_relation, cluster_clause) %}
+  {%- set engine = config.get('engine', default='MergeTree()') -%}
+  {%- if config.get('settings') and 'MergeTree' in engine -%}
+    {#- The same settings, rendered the same way, as the SETTINGS clause of CREATE TABLE -#}
+    {%- set settings_clause = adapter.get_model_settings(model, engine) -%}
+    {%- set assignments = settings_clause.split('SETTINGS ', 1)[1] | trim -%}
+    {{ log('Updating settings of existing target table ' ~ target_relation.name) }}
+    {% call statement('modify settings of target table: ' ~ target_relation.name) -%}
+      alter table {{ target_relation }} {{ cluster_clause }} modify setting {{ assignments }}
     {%- endcall %}
   {%- endif -%}
 {% endmacro %}
