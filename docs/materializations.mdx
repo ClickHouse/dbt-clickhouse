@@ -130,6 +130,9 @@ Or config block (`models/<model_name>.sql`):
 {{ config(materialized = "view") }}
 ```
 
+Switching a model from a table-based materialization (such as `table` or `incremental`) to `view` drops the existing table and its data.
+dbt only does this when run with `--full-refresh` (or the `full_refresh: true` model config), and fails otherwise.
+
 ## Materialization: table {#materialization-table}
 
 A dbt model can be created as a [ClickHouse table](/reference/system-tables/tables) and

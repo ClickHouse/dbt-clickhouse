@@ -3,7 +3,18 @@
   {%- set existing_relation = load_cached_relation(this) -%}
   {%- set target_relation = this.incorporate(type='view') -%}
 
+  {#- DDL only targets relations derived from target_relation: unlike cached relations, they
+      honour disable_on_cluster. existing_relation is only used to inspect what is there. -#}
+  {%- set replaces_table = existing_relation is not none and existing_relation.is_table -%}
+  {%- set exchange_table = replaces_table and existing_relation.can_exchange -%}
+  {%- set backup_relation = make_backup_relation(target_relation, 'view') -%}
+
   {% set grant_config = config.get('grants') %}
+
+  {#- Replacing a table drops its data, which may not be rebuildable (e.g. incremental history). -#}
+  {% if replaces_table and not should_full_refresh() %}
+    {{ exceptions.relation_wrong_type(existing_relation, 'view') }}
+  {% endif %}
 
   {{ run_hooks(pre_hooks, inside_transaction=False) }}
 
@@ -15,16 +26,27 @@
   {% else %}
     {{ log('Relation ' + target_relation.name + ' already exists, replacing it' )}}
     {{ clickhouse__drop_associated_mv_if_it_was_automatically_created(target_relation) }}
-    {% if not adapter.supports_atomic_exchange() %}
-      -- CREATE OR REPLACE over an existing object requires renameat2(RENAME_EXCHANGE), which is
-      -- unavailable on some filesystems (e.g. NFS). Fall back to a non-atomic drop + create.
-      {{ drop_relation_if_exists(existing_relation) }}
-    {% endif %}
   {% endif %}
 
-  {% call statement('main') -%}
-    {{ get_create_view_as_sql(target_relation, sql) }}
-  {%- endcall %}
+  {% if exchange_table %}
+    -- CREATE OR REPLACE VIEW cannot replace a table (ClickHouse 27.1+). Build the view under the
+    -- backup name and exchange it in, so the table is kept if the view fails to build.
+    {{ drop_relation_if_exists(backup_relation) }}
+    {% call statement('main') -%}
+      {{ get_create_view_as_sql(backup_relation, sql) }}
+    {%- endcall %}
+    {% do exchange_tables_atomic(backup_relation, target_relation) %}
+    {{ drop_relation_if_exists(backup_relation.incorporate(type='table')) }}
+  {% else %}
+    {% if replaces_table or (existing_relation is not none and not adapter.supports_atomic_exchange()) %}
+      -- Drop first where CREATE OR REPLACE cannot be used: over a table that cannot be exchanged,
+      -- or over any object without renameat2(RENAME_EXCHANGE) support (e.g. on NFS).
+      {{ drop_relation_if_exists(target_relation.incorporate(type=existing_relation.type)) }}
+    {% endif %}
+    {% call statement('main') -%}
+      {{ get_create_view_as_sql(target_relation, sql) }}
+    {%- endcall %}
+  {% endif %}
 
   -- cleanup
   {% set should_revoke = should_revoke(existing_relation, full_refresh_mode=True) %}
