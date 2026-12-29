@@ -37,3 +37,34 @@ def test_schema_change_error_preserves_nullable_type():
         adapter.check_incremental_schema_changes('fail', MagicMock(), 'select ...')
 
     assert 'name Nullable(String)' in str(error.value)
+
+
+@pytest.mark.parametrize(
+    'existing_type, new_type, is_changed',
+    [
+        ('Int32', 'Nullable(Int32)', True),
+        ('LowCardinality(String)', 'LowCardinality(Nullable(String))', True),
+        ('Nullable(Int32)', 'Nullable(Int64)', True),
+        # A Nullable column can store the values of a non-nullable one
+        ('Nullable(Int32)', 'Int32', False),
+        ('Nullable(Int32)', 'Nullable(Int32)', False),
+        ('String', 'LowCardinality(String)', False),
+    ],
+)
+def test_schema_change_detects_column_becoming_nullable(existing_type, new_type, is_changed):
+    adapter = ClickHouseAdapter.__new__(ClickHouseAdapter)
+    new_column = ClickHouseColumn('col', new_type)
+
+    with (
+        patch.object(
+            adapter,
+            'get_columns_in_relation',
+            return_value=[ClickHouseColumn('col', existing_type)],
+        ),
+        patch.object(adapter, 'get_column_schema_from_query', return_value=[new_column]),
+    ):
+        changes = adapter.check_incremental_schema_changes(
+            'sync_all_columns', MagicMock(), 'select ...'
+        )
+
+    assert changes.columns_to_modify == ([new_column] if is_changed else [])

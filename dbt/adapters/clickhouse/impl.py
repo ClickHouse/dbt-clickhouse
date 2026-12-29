@@ -272,7 +272,12 @@ class ClickHouseAdapter(SQLAdapter):
         changed_data_types = []
         for column in target_in_source:
             source_column = source_map.get(column.name)
-            if source_column is not None and column.dtype != source_column.dtype:
+            if source_column is None:
+                continue
+            # `dtype` leaves out Nullable. ClickHouse stores NULLs as the type's default in a
+            # non-nullable column, but a Nullable column can take non-nullable values as is.
+            becomes_nullable = column.is_nullable and not source_column.is_nullable
+            if column.dtype != source_column.dtype or becomes_nullable:
                 changed_data_types.append(column)
 
         clickhouse_column_changes = ClickHouseColumnChanges(

@@ -190,6 +190,62 @@ class TestComplexSchemaChange:
         assert result_types[0] == 'Float32'
 
 
+nullable_schema_change_sql = """
+{{
+    config(
+        materialized='%s',
+        order_by='col_1',
+        on_schema_change='%s'
+    )
+}}
+
+{%% if not is_incremental() %%}
+select 1 as col_1, toInt32(7) as col_2
+{%% else %%}
+select 2 as col_1, cast(null as Nullable(Int32)) as col_2
+{%% endif %%}
+"""
+
+
+class TestNullableSchemaChange:
+    @pytest.fixture(scope="class")
+    def models(self):
+        return {
+            f"nullable_{materialization}_{mode}.sql": nullable_schema_change_sql
+            % (materialization, mode)
+            for materialization in ("incremental", "distributed_incremental")
+            for mode in ("fail", "append_new_columns", "sync_all_columns")
+        }
+
+    @pytest.mark.parametrize("materialization", ("incremental", "distributed_incremental"))
+    @pytest.mark.parametrize("mode", ("fail", "append_new_columns"))
+    def test_fail(self, project, materialization, mode):
+        if (
+            "distributed" in materialization
+            and not os.environ.get('DBT_CH_TEST_CLUSTER', '').strip()
+        ):
+            pytest.skip("Not on a cluster")
+        model = f"nullable_{materialization}_{mode}"
+        run_dbt(["run", "--select", model])
+        _, log_output = run_dbt_and_capture(["run", "--select", model], expect_pass=False)
+        assert 'out of sync' in log_output.lower()
+        result = project.run_sql(f"select * from {model}", fetch="all")
+        assert result == [(1, 7)]
+
+    @pytest.mark.parametrize("materialization", ("incremental", "distributed_incremental"))
+    def test_sync(self, project, materialization):
+        if (
+            "distributed" in materialization
+            and not os.environ.get('DBT_CH_TEST_CLUSTER', '').strip()
+        ):
+            pytest.skip("Not on a cluster")
+        model = f"nullable_{materialization}_sync_all_columns"
+        run_dbt(["run", "--select", model])
+        run_dbt(["run", "--select", model])
+        result = project.run_sql(f"select * from {model} order by col_1", fetch="all")
+        assert result == [(1, 7), (2, None)]
+
+
 out_of_order_columns_sql = """
 {{
     config(
