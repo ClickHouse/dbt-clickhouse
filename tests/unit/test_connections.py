@@ -14,6 +14,7 @@ def _make_manager_with_client(mock_client):
     manager = ClickHouseConnectionManager.__new__(ClickHouseConnectionManager)
     manager.get_thread_connection = MagicMock(return_value=conn)
     manager._add_query_comment = lambda s: s
+    manager.usage_stats = MagicMock()
     return manager
 
 

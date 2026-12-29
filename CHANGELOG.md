@@ -1,5 +1,8 @@
 ### Unreleased
 
+#### New Features
+* The adapter now sends one anonymous usage event per dbt invocation (never data, object names or credentials). It follows dbt's own usage statistics setting, so you opt out [the same way as for dbt](https://docs.getdbt.com/reference/global-configs/usage-stats) ([#868](https://github.com/ClickHouse/dbt-clickhouse/pull/868)).
+
 #### Improvements
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
 * Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#850](https://github.com/ClickHouse/dbt-clickhouse/pull/850)).
