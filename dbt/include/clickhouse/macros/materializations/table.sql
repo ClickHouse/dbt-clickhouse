@@ -446,6 +446,12 @@
   {{ adapter.get_model_query_settings(model) }}
 {%- endmacro %}
 
+{% macro default_clause(default_expr) %}
+  {%- if default_expr is not none and default_expr | string | trim != '' %}
+      DEFAULT {{ default_expr }}
+  {%- endif %}
+{% endmacro %}
+
 {% macro codec_clause(codec_name) %}
   {%- if codec_name %}
       CODEC({{ codec_name }})

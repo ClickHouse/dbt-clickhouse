@@ -672,11 +672,17 @@ class ClickHouseAdapter(SQLAdapter):
     def render_raw_columns_constraints(cls, raw_columns: Dict[str, Dict[str, Any]]) -> List:
         rendered_columns = []
         for v in raw_columns.values():
+            default = (
+                f"DEFAULT {v.get('default')}"
+                if v.get('default') is not None and str(v.get('default')).strip()
+                else ""
+            )
             codec = f"CODEC({_codec})" if (_codec := v.get('codec')) else ""
             ttl = f"TTL {ttl}" if (ttl := v.get('ttl')) else ""
-            # Codec and TTL are optional clauses. The adapter should support scenarios where one
-            # or both are omitted. If specified together, the codec clause should appear first.
-            clauses = " ".join(filter(None, [codec, ttl]))
+            # DEFAULT, CODEC and TTL are optional clauses. The adapter should support scenarios
+            # where any of them are omitted. If specified together, they appear in
+            # matching ClickHouse's canonical column modifier order: default->codec->ttl.
+            clauses = " ".join(filter(None, [default, codec, ttl]))
             rendered_columns.append(
                 f"{quote_identifier(v['name'])} {v['data_type']} {clauses}".rstrip()
             )

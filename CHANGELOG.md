@@ -1,5 +1,8 @@
 ### Unreleased
 
+#### New Features
+* Contract columns accept a `default` property with a SQL expression for the ClickHouse column `DEFAULT` clause, for example `default: 0` or `default: "'unknown'"`. Like `codec` and `ttl`, it requires an enforced contract and is applied on `on_schema_change` column additions and modifications ([#877](https://github.com/ClickHouse/dbt-clickhouse/pull/877)).
+
 #### Improvements
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
 * Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#850](https://github.com/ClickHouse/dbt-clickhouse/pull/850)).
