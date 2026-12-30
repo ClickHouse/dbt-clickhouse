@@ -1,14 +1,14 @@
 ### Unreleased
 
 #### Breaking Changes
-* A column that becomes `Nullable` now counts as a type change for `on_schema_change` and `mv_on_schema_change`. Models set to `fail` or `append_new_columns`, and tables targeted by dbt-managed materialized views, where `fail` is the default, now fail on it: cast the column back to its old type, set `sync_all_columns`, or run with `--full-refresh` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
+* `on_schema_change` and `mv_on_schema_change` now treat adding or removing a column's `Nullable` or `LowCardinality` as a type change. The run fails with `fail` (the default for tables targeted by dbt-managed materialized views) and `append_new_columns`, and with `sync_all_columns` when `Nullable` is removed, because ClickHouse rejects that `ALTER`: cast the column to its existing type or run with `--full-refresh` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
 
 #### Improvements
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
 * Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#850](https://github.com/ClickHouse/dbt-clickhouse/pull/850)).
 
 #### Bugs
-* Fix `on_schema_change` and `mv_on_schema_change` missing a column that becomes `Nullable`, which stored its NULLs as the type's default value, such as `0`. `sync_all_columns` now makes the column `Nullable` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
+* Fix `on_schema_change` and `mv_on_schema_change` missing changes to a column's `Nullable` or `LowCardinality` wrapper. A column that became `Nullable` stored its NULLs as the type's default value, such as `0` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
 * Include the ClickHouse query ID in structured SQL status events when a statement fails ([#873](https://github.com/ClickHouse/dbt-clickhouse/pull/873)).
 * Fix switching a model from a table-based materialization such as `table` or `incremental` to `view` on ClickHouse 27.1+, which no longer lets `CREATE OR REPLACE VIEW` replace a table. On all ClickHouse versions, this switch now drops the table and its data only with `--full-refresh` (or `full_refresh: true`) and fails otherwise ([#860](https://github.com/ClickHouse/dbt-clickhouse/pull/860)).
 * Fix duplicate `Nullable` wrappers in column type names displayed in schema-change errors ([#859](https://github.com/ClickHouse/dbt-clickhouse/pull/859)).

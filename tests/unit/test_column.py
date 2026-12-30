@@ -43,15 +43,21 @@ def test_schema_change_error_preserves_nullable_type():
     'existing_type, new_type, is_changed',
     [
         ('Int32', 'Nullable(Int32)', True),
+        ('Nullable(Int32)', 'Int32', True),
+        ('String', 'LowCardinality(String)', True),
+        ('LowCardinality(String)', 'String', True),
         ('LowCardinality(String)', 'LowCardinality(Nullable(String))', True),
+        ('LowCardinality(Nullable(String))', 'Nullable(String)', True),
         ('Nullable(Int32)', 'Nullable(Int64)', True),
-        # A Nullable column can store the values of a non-nullable one
-        ('Nullable(Int32)', 'Int32', False),
+        ('Decimal(10, 2)', 'Decimal(12, 2)', True),
+        ('FixedString(16)', 'FixedString(32)', True),
         ('Nullable(Int32)', 'Nullable(Int32)', False),
-        ('String', 'LowCardinality(String)', False),
+        ('LowCardinality(Nullable(String))', 'LowCardinality(Nullable(String))', False),
+        ('Nullable(Decimal(10, 2))', 'Nullable(Decimal(10, 2))', False),
+        ('FixedString(16)', 'FixedString(16)', False),
     ],
 )
-def test_schema_change_detects_column_becoming_nullable(existing_type, new_type, is_changed):
+def test_schema_change_compares_full_type(existing_type, new_type, is_changed):
     adapter = ClickHouseAdapter.__new__(ClickHouseAdapter)
     new_column = ClickHouseColumn('col', new_type)
 
