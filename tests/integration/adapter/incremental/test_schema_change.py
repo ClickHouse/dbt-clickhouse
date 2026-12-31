@@ -190,6 +190,96 @@ class TestComplexSchemaChange:
         assert result_types[0] == 'Float32'
 
 
+type_wrapper_change_sql = """
+{{
+    config(
+        materialized='%s',
+        order_by='col_1',
+        on_schema_change='%s'
+    )
+}}
+
+{%% if not is_incremental() %%}
+select 1 as col_1, cast('a' as %s) as col_2
+{%% else %%}
+select 2 as col_1, cast(%s as %s) as col_2
+{%% endif %%}
+"""
+
+# Existing type, then the value and type that the next run selects
+type_wrapper_changes = {
+    "add_nullable": ("String", "null", "Nullable(String)"),
+    "drop_nullable": ("Nullable(String)", "'b'", "String"),
+    "add_low_cardinality": ("String", "'b'", "LowCardinality(String)"),
+    "drop_low_cardinality": ("LowCardinality(String)", "'b'", "String"),
+}
+
+
+class TestTypeWrapperSchemaChange:
+    @pytest.fixture(scope="class")
+    def models(self):
+        return {
+            f"{change}_{materialization}_{mode}.sql": type_wrapper_change_sql
+            % (materialization, mode, *types)
+            for change, types in type_wrapper_changes.items()
+            for materialization in ("incremental", "distributed_incremental")
+            for mode in ("fail", "append_new_columns", "sync_all_columns")
+        }
+
+    def rows_and_type(self, project, model):
+        rows = project.run_sql(f"select * from {model} order by col_1", fetch="all")
+        column_type = project.run_sql(
+            f"select type from system.columns "
+            f"where database = currentDatabase() and table = '{model}' and name = 'col_2'",
+            fetch="one",
+        )
+        return rows, column_type[0]
+
+    @pytest.mark.parametrize("materialization", ("incremental", "distributed_incremental"))
+    @pytest.mark.parametrize("mode", ("fail", "append_new_columns"))
+    def test_fail(self, project, materialization, mode):
+        if (
+            "distributed" in materialization
+            and not os.environ.get('DBT_CH_TEST_CLUSTER', '').strip()
+        ):
+            pytest.skip("Not on a cluster")
+        model = f"add_nullable_{materialization}_{mode}"
+        run_dbt(["run", "--select", model])
+        _, log_output = run_dbt_and_capture(["run", "--select", model], expect_pass=False)
+        assert 'out of sync' in log_output.lower()
+        assert self.rows_and_type(project, model) == ([(1, 'a')], 'String')
+
+    @pytest.mark.parametrize("materialization", ("incremental", "distributed_incremental"))
+    @pytest.mark.parametrize(
+        "change, new_value",
+        (("add_nullable", None), ("add_low_cardinality", 'b'), ("drop_low_cardinality", 'b')),
+    )
+    def test_sync(self, project, materialization, change, new_value):
+        if (
+            "distributed" in materialization
+            and not os.environ.get('DBT_CH_TEST_CLUSTER', '').strip()
+        ):
+            pytest.skip("Not on a cluster")
+        model = f"{change}_{materialization}_sync_all_columns"
+        run_dbt(["run", "--select", model])
+        run_dbt(["run", "--select", model])
+        new_type = type_wrapper_changes[change][2]
+        assert self.rows_and_type(project, model) == ([(1, 'a'), (2, new_value)], new_type)
+
+    @pytest.mark.parametrize("materialization", ("incremental", "distributed_incremental"))
+    def test_sync_cannot_drop_nullable(self, project, materialization):
+        if (
+            "distributed" in materialization
+            and not os.environ.get('DBT_CH_TEST_CLUSTER', '').strip()
+        ):
+            pytest.skip("Not on a cluster")
+        model = f"drop_nullable_{materialization}_sync_all_columns"
+        run_dbt(["run", "--select", model])
+        # ClickHouse only drops Nullable with a DEFAULT to replace NULLs, which would lose them
+        run_dbt(["run", "--select", model], expect_pass=False)
+        assert self.rows_and_type(project, model) == ([(1, 'a')], 'Nullable(String)')
+
+
 out_of_order_columns_sql = """
 {{
     config(

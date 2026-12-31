@@ -37,3 +37,40 @@ def test_schema_change_error_preserves_nullable_type():
         adapter.check_incremental_schema_changes('fail', MagicMock(), 'select ...')
 
     assert 'name Nullable(String)' in str(error.value)
+
+
+@pytest.mark.parametrize(
+    'existing_type, new_type, is_changed',
+    [
+        ('Int32', 'Nullable(Int32)', True),
+        ('Nullable(Int32)', 'Int32', True),
+        ('String', 'LowCardinality(String)', True),
+        ('LowCardinality(String)', 'String', True),
+        ('LowCardinality(String)', 'LowCardinality(Nullable(String))', True),
+        ('LowCardinality(Nullable(String))', 'Nullable(String)', True),
+        ('Nullable(Int32)', 'Nullable(Int64)', True),
+        ('Decimal(10, 2)', 'Decimal(12, 2)', True),
+        ('FixedString(16)', 'FixedString(32)', True),
+        ('Nullable(Int32)', 'Nullable(Int32)', False),
+        ('LowCardinality(Nullable(String))', 'LowCardinality(Nullable(String))', False),
+        ('Nullable(Decimal(10, 2))', 'Nullable(Decimal(10, 2))', False),
+        ('FixedString(16)', 'FixedString(16)', False),
+    ],
+)
+def test_schema_change_compares_full_type(existing_type, new_type, is_changed):
+    adapter = ClickHouseAdapter.__new__(ClickHouseAdapter)
+    new_column = ClickHouseColumn('col', new_type)
+
+    with (
+        patch.object(
+            adapter,
+            'get_columns_in_relation',
+            return_value=[ClickHouseColumn('col', existing_type)],
+        ),
+        patch.object(adapter, 'get_column_schema_from_query', return_value=[new_column]),
+    ):
+        changes = adapter.check_incremental_schema_changes(
+            'sync_all_columns', MagicMock(), 'select ...'
+        )
+
+    assert changes.columns_to_modify == ([new_column] if is_changed else [])

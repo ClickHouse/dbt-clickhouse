@@ -272,7 +272,8 @@ class ClickHouseAdapter(SQLAdapter):
         changed_data_types = []
         for column in target_in_source:
             source_column = source_map.get(column.name)
-            if source_column is not None and column.dtype != source_column.dtype:
+            # Not `dtype`, which leaves out the Nullable and LowCardinality wrappers
+            if source_column is not None and column.data_type != source_column.data_type:
                 changed_data_types.append(column)
 
         clickhouse_column_changes = ClickHouseColumnChanges(
