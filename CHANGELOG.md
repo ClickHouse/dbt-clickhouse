@@ -11,6 +11,7 @@
 * Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#850](https://github.com/ClickHouse/dbt-clickhouse/pull/850)).
 
 #### Bugs
+* On replicated clusters, swapping a rebuilt table into place no longer waits for background merges and mutations of the old table, which could fail the model with `SYNC REPLICA ...: command timed out` ([#872](https://github.com/ClickHouse/dbt-clickhouse/pull/872)).
 * Fix `on_schema_change` and `mv_on_schema_change` missing changes to a column's `Nullable` or `LowCardinality` wrapper. A column that became `Nullable` stored its NULLs as the type's default value, such as `0` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
 * Include the ClickHouse query ID in structured SQL status events when a statement fails ([#873](https://github.com/ClickHouse/dbt-clickhouse/pull/873)).
 * Fix switching a model from a table-based materialization such as `table` or `incremental` to `view` on ClickHouse 27.1+, which no longer lets `CREATE OR REPLACE VIEW` replace a table. On all ClickHouse versions, this switch now drops the table and its data only with `--full-refresh` (or `full_refresh: true`) and fails otherwise ([#860](https://github.com/ClickHouse/dbt-clickhouse/pull/860)).
