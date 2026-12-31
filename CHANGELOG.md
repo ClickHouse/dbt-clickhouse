@@ -3,6 +3,9 @@
 #### Breaking Changes
 * `on_schema_change` and `mv_on_schema_change` now treat adding or removing a column's `Nullable` or `LowCardinality` as a type change. The run fails with `fail` (the default for tables targeted by dbt-managed materialized views) and `append_new_columns`: cast the column to its existing type or run with `--full-refresh`. `sync_all_columns` fails when `Nullable` is removed without a defined `DEFAULT` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
 
+#### New Features
+* Contract columns accept a `default` property with a SQL expression for the ClickHouse column `DEFAULT` clause, for example `default: 0` or `default: "'unknown'"`. Like `codec` and `ttl`, it requires an enforced contract and is applied on `on_schema_change` column additions and modifications ([#877](https://github.com/ClickHouse/dbt-clickhouse/pull/877)).
+
 #### Improvements
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
 * Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#850](https://github.com/ClickHouse/dbt-clickhouse/pull/850)).
