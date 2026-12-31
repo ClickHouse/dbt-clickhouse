@@ -124,19 +124,22 @@ class ClickHouseConnectionManager(SQLConnectionManager):
                 SQLQuery(conn_name=cast_to_str(conn.name), sql=log_sql, node_info=get_node_info())
             )
             pre = time.perf_counter()
-            if fetch:
-                query_result = client.query(sql, query_id=query_id)
-            else:
-                client.command(sql, query_id=query_id)
-            status = self.get_status(client)
-            fire_event(
-                SQLQueryStatus(
-                    status=status,
-                    elapsed=time.perf_counter() - pre,
-                    node_info=get_node_info(),
-                    query_id=query_id,
+            status = 'ERROR'
+            try:
+                if fetch:
+                    query_result = client.query(sql, query_id=query_id)
+                else:
+                    client.command(sql, query_id=query_id)
+                status = self.get_status(client)
+            finally:
+                fire_event(
+                    SQLQueryStatus(
+                        status=status,
+                        elapsed=time.perf_counter() - pre,
+                        node_info=get_node_info(),
+                        query_id=query_id,
+                    )
                 )
-            )
             if fetch:
                 table = self.get_table_from_response(
                     query_result.result_set, query_result.column_names
