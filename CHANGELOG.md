@@ -1,7 +1,7 @@
 ### Unreleased
 
 #### Breaking Changes
-* `on_schema_change` and `mv_on_schema_change` now treat adding or removing a column's `Nullable` or `LowCardinality` as a type change. The run fails with `fail` (the default for tables targeted by dbt-managed materialized views) and `append_new_columns`, and with `sync_all_columns` when `Nullable` is removed, because ClickHouse rejects that `ALTER`: cast the column to its existing type or run with `--full-refresh` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
+* `on_schema_change` and `mv_on_schema_change` now treat adding or removing a column's `Nullable` or `LowCardinality` as a type change. The run fails with `fail` (the default for tables targeted by dbt-managed materialized views) and `append_new_columns`: cast the column to its existing type or run with `--full-refresh`. `sync_all_columns` fails when `Nullable` is removed without a defined `DEFAULT` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
 
 #### Improvements
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
