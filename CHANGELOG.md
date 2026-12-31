@@ -1,5 +1,8 @@
 ### Unreleased
 
+#### Breaking Changes
+* `on_schema_change` and `mv_on_schema_change` now treat adding or removing a column's `Nullable` or `LowCardinality` as a type change. The run fails with `fail` (the default for tables targeted by dbt-managed materialized views) and `append_new_columns`: cast the column to its existing type or run with `--full-refresh`. `sync_all_columns` fails when `Nullable` is removed without a defined `DEFAULT` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
+
 #### New Features
 * Contract columns accept a `default` property with a SQL expression for the ClickHouse column `DEFAULT` clause, for example `default: 0` or `default: "'unknown'"`. Like `codec` and `ttl`, it requires an enforced contract and is applied on `on_schema_change` column additions and modifications ([#877](https://github.com/ClickHouse/dbt-clickhouse/pull/877)).
 
@@ -8,6 +11,7 @@
 * Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#850](https://github.com/ClickHouse/dbt-clickhouse/pull/850)).
 
 #### Bugs
+* Fix `on_schema_change` and `mv_on_schema_change` missing changes to a column's `Nullable` or `LowCardinality` wrapper. A column that became `Nullable` stored its NULLs as the type's default value, such as `0` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
 * Include the ClickHouse query ID in structured SQL status events when a statement fails ([#873](https://github.com/ClickHouse/dbt-clickhouse/pull/873)).
 * Fix switching a model from a table-based materialization such as `table` or `incremental` to `view` on ClickHouse 27.1+, which no longer lets `CREATE OR REPLACE VIEW` replace a table. On all ClickHouse versions, this switch now drops the table and its data only with `--full-refresh` (or `full_refresh: true`) and fails otherwise ([#860](https://github.com/ClickHouse/dbt-clickhouse/pull/860)).
 * Fix duplicate `Nullable` wrappers in column type names displayed in schema-change errors ([#859](https://github.com/ClickHouse/dbt-clickhouse/pull/859)).
