@@ -7,6 +7,8 @@ on:  # yamllint disable-line rule:truthy
     paths-ignore:
       - 'docs/**'
   workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * *'  # Nightly, to catch regressions in new ClickHouse and Python releases
 
 jobs:
   tests:
