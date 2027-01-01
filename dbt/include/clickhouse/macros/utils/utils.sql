@@ -66,7 +66,18 @@
 {% macro clickhouse__listagg(measure, delimiter_text, order_by_clause, limit_num) -%}
     {% if order_by_clause and 'order by' == ' '.join(order_by_clause.split()[:2]).lower() -%}
       {% set order_by_clause_tokens = order_by_clause.split() %}
-      {% if ',' in order_by_clause_tokens %}
+      {#- Commas inside brackets or string literals do not separate order by fields -#}
+      {% set ns = namespace(depth=0, multiple_fields=false) %}
+      {% for char in modules.re.sub("'[^']*'", '', order_by_clause) %}
+        {% if char in '([' %}
+          {% set ns.depth = ns.depth + 1 %}
+        {% elif char in ')]' %}
+          {% set ns.depth = ns.depth - 1 %}
+        {% elif char == ',' and ns.depth == 0 %}
+          {% set ns.multiple_fields = true %}
+        {% endif %}
+      {% endfor %}
+      {% if ns.multiple_fields %}
         {{ exceptions.raise_compiler_error(
           'ClickHouse does not support multiple order by fields.')
         }}
