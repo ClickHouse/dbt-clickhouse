@@ -9,6 +9,7 @@
 #### Improvements
 * Detecting a model's column types for enforced contracts and schema change checks no longer runs its `IN (subquery)`, `GLOBAL IN` and `IN` a CTE filters, which could read whole tables ([#843](https://github.com/ClickHouse/dbt-clickhouse/pull/843)).
 * Column type detection now also skips subqueries over Distributed tables, including `GLOBAL IN` and `GLOBAL JOIN` ([#850](https://github.com/ClickHouse/dbt-clickhouse/pull/850)).
+* Add a `ca_cert` profile option to validate server certificates signed by a private CA, for both the HTTP and native drivers ([#884](https://github.com/ClickHouse/dbt-clickhouse/pull/884)).
 
 #### Bugs
 * On replicated clusters, swapping a rebuilt table into place no longer waits for background merges and mutations of the old table, which could fail the model with `SYNC REPLICA ...: command timed out` ([#872](https://github.com/ClickHouse/dbt-clickhouse/pull/872)).
