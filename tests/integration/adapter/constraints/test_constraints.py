@@ -70,6 +70,22 @@ class ClickHouseContractColumnsEqual:
             ["['a','b','c']", "Array(String)", "Array(String)"],
             ["[1::Int32,2::Int32,3::Int32]", "Array(Int32)", "Array(Int32)"],
             ["'1'::Float64", "Float64", "Float64"],
+            [
+                "CAST((1, 'a'), 'Tuple(id UInt64, name String)')",
+                "Tuple(id UInt64, name String)",
+                "Tuple(id UInt64, name String)",
+            ],
+            # Equivalent spellings, as earlier versions required on the HTTP driver
+            [
+                "CAST((1, 'a'), 'Tuple(id UInt64, name String)')",
+                "Tuple(`id` UInt64, `name` String)",
+                "Tuple(id UInt64, name String)",
+            ],
+            [
+                "'{}'::JSON(max_dynamic_paths=10)",
+                "JSON(max_dynamic_paths = 10)",
+                "JSON(max_dynamic_paths=10)",
+            ],
         ]
 
     def test__contract_wrong_column_order(self, project):
@@ -279,3 +295,37 @@ class TestModelCustomConstraints:
 
     def test_model_constraints_ddl(self, project):
         run_dbt(["run", "-s", "check_custom_constraints_model"])
+
+
+type_spelling_model_sql = """
+{{ config(materialized = "table") }}
+
+select CAST((1, 'a'), 'Tuple(id UInt64, name String)') as tuple_col
+"""
+
+type_spelling_schema_yml = """
+version: 2
+models:
+  - name: my_model_type_spelling
+    config:
+      contract:
+        enforced: true
+    columns:
+      - name: tuple_col
+        data_type: Tuple(`id` UInt32, `name` String)
+"""
+
+
+class TestContractTypeSpellings:
+    @pytest.fixture(scope="class")
+    def models(self):
+        return {
+            "my_model_type_spelling.sql": type_spelling_model_sql,
+            "contract_schema.yml": type_spelling_schema_yml,
+        }
+
+    def test_real_type_change_in_equivalent_spelling_fails(self, project):
+        _, log_output = run_dbt_and_capture(
+            ["run", "-s", "my_model_type_spelling"], expect_pass=False
+        )
+        assert "data type mismatch" in log_output

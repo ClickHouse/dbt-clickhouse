@@ -30,7 +30,7 @@ from dbt.adapters.clickhouse.errors import (
     schema_change_fail_error,
 )
 from dbt.adapters.clickhouse.logger import logger
-from dbt.adapters.clickhouse.query import quote_identifier
+from dbt.adapters.clickhouse.query import escape_str, quote_identifier
 from dbt.adapters.clickhouse.relation import ClickHouseRelation, ClickHouseRelationType
 from dbt.adapters.clickhouse.util import compare_versions, engine_can_atomic_exchange
 from dbt.adapters.contracts.relation import Path, RelationConfig
@@ -38,7 +38,12 @@ from dbt.adapters.events.types import ConstraintNotSupported
 from dbt.adapters.sql import SQLAdapter
 from dbt_common.contracts.constraints import ConstraintType, ModelLevelConstraint
 from dbt_common.events.functions import warn_or_error
-from dbt_common.exceptions import DbtInternalError, DbtRuntimeError, NotImplementedError
+from dbt_common.exceptions import (
+    DbtDatabaseError,
+    DbtInternalError,
+    DbtRuntimeError,
+    NotImplementedError,
+)
 from dbt_common.utils import filter_null_values
 
 if TYPE_CHECKING:
@@ -267,7 +272,8 @@ class ClickHouseAdapter(SQLAdapter):
         changed_data_types = []
         for column in target_in_source:
             source_column = source_map.get(column.name)
-            if source_column is not None and column.dtype != source_column.dtype:
+            # Not `dtype`, which leaves out the Nullable and LowCardinality wrappers
+            if source_column is not None and column.data_type != source_column.data_type:
                 changed_data_types.append(column)
 
         clickhouse_column_changes = ClickHouseColumnChanges(
@@ -622,6 +628,24 @@ class ClickHouseAdapter(SQLAdapter):
         return conn.handle.columns_in_query(sql)
 
     @available.parse_none
+    def normalize_data_types(self, data_types: List[Optional[str]]) -> List[Optional[str]]:
+        """Return each type in the server's spelling, as reported by system.columns.
+
+        Lets contracts accept equivalent spellings, e.g. backquoted Tuple element names.
+        If a type is missing or rejected by the server, all types are returned unchanged
+        so the contract check reports them.
+        """
+        types = [t for t in data_types if t]
+        if not types or len(types) < len(data_types):
+            return list(data_types)
+        expressions = ', '.join(f"defaultValueOfTypeName('{escape_str(t)}')" for t in types)
+        try:
+            columns = self.get_column_schema_from_query(f'SELECT {expressions}')
+        except DbtDatabaseError:
+            return list(data_types)
+        return [column.data_type for column in columns]
+
+    @available.parse_none
     def format_columns(self, columns) -> List[Dict]:
         return [{'name': column.name, 'data_type': column.data_type} for column in columns]
 
@@ -649,11 +673,17 @@ class ClickHouseAdapter(SQLAdapter):
     def render_raw_columns_constraints(cls, raw_columns: Dict[str, Dict[str, Any]]) -> List:
         rendered_columns = []
         for v in raw_columns.values():
+            default = (
+                f"DEFAULT {v.get('default')}"
+                if v.get('default') is not None and str(v.get('default')).strip()
+                else ""
+            )
             codec = f"CODEC({_codec})" if (_codec := v.get('codec')) else ""
             ttl = f"TTL {ttl}" if (ttl := v.get('ttl')) else ""
-            # Codec and TTL are optional clauses. The adapter should support scenarios where one
-            # or both are omitted. If specified together, the codec clause should appear first.
-            clauses = " ".join(filter(None, [codec, ttl]))
+            # DEFAULT, CODEC and TTL are optional clauses. The adapter should support scenarios
+            # where any of them are omitted. If specified together, they appear in
+            # matching ClickHouse's canonical column modifier order: default->codec->ttl.
+            clauses = " ".join(filter(None, [default, codec, ttl]))
             rendered_columns.append(
                 f"{quote_identifier(v['name'])} {v['data_type']} {clauses}".rstrip()
             )

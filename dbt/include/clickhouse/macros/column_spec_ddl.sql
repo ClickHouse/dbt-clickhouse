@@ -17,26 +17,32 @@
     {%- do exceptions.raise_contract_error(yaml_columns, sql_columns) -%}
   {%- endif -%}
 
-  {%- if sql_columns|length != yaml_columns|length -%}
-    {%- do exceptions.raise_contract_error(yaml_columns, sql_columns) -%}
-  {%- endif -%}
+  {%- set yaml_type_by_name = {} -%}
+  {%- for this_col in yaml_columns -%}
+    {%- do yaml_type_by_name.update({this_col['name']: this_col['data_type']}) -%}
+  {%- endfor -%}
 
+  {%- set mismatched = [] -%}
   {%- for sql_col in sql_columns -%}
-    {%- set yaml_col = [] -%}
-    {%- for this_col in yaml_columns -%}
-      {%- if this_col['name'] == sql_col['name'] -%}
-        {%- do yaml_col.append(this_col) -%}
-        {%- break -%}
-      {%- endif -%}
-    {%- endfor -%}
-    {%- if not yaml_col -%}
+    {%- if sql_col['name'] not in yaml_type_by_name -%}
       {#-- Column with name not found in yaml #}
       {%- do exceptions.raise_contract_error(yaml_columns, sql_columns) -%}
     {%- endif -%}
-    {%- if sql_col['data_type'] != yaml_col[0]['data_type'] -%}
+    {%- if sql_col['data_type'] != yaml_type_by_name[sql_col['name']] -%}
+      {%- do mismatched.append(sql_col) -%}
+    {%- endif -%}
+  {%- endfor -%}
+
+  {#- Retry mismatches in the server's spelling, so equivalent spellings match #}
+  {%- if mismatched -%}
+    {%- set yaml_types = [] -%}
+    {%- for sql_col in mismatched -%}
+      {%- do yaml_types.append(yaml_type_by_name[sql_col['name']]) -%}
+    {%- endfor -%}
+    {%- if mismatched | map(attribute='data_type') | list != adapter.normalize_data_types(yaml_types) -%}
       {#-- Column data types don't match #}
       {%- do exceptions.raise_contract_error(yaml_columns, sql_columns) -%}
     {%- endif -%}
-  {%- endfor -%}
+  {%- endif -%}
 
 {% endmacro %}
