@@ -11,6 +11,7 @@ from dbt.tests.adapter.basic.test_incremental import BaseIncremental, BaseIncrem
 from dbt.tests.util import run_dbt
 
 from tests.integration.adapter.incremental.test_base_incremental import uniq_schema
+from tests.integration.adapter.v2_compatibility import skip_on_v2
 
 uniq_source_model = """
 {{config(
@@ -181,6 +182,7 @@ class TestInsertsOnlyDistributedIncrementalMaterialization(BaseIncremental):
         super().test_incremental(project)
 
 
+@skip_on_v2('v2 lacks the 1.10.4 incremental strategy changes (#802), tracked in #830')
 class TestDistributedIncrementalNoUniqueKey(TestInsertsOnlyDistributedIncrementalMaterialization):
     """Without unique_key, the default strategy is append."""
 

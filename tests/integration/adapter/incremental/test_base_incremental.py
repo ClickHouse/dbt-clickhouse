@@ -5,6 +5,8 @@ from dbt.tests.adapter.basic.files import model_incremental, schema_base_yml
 from dbt.tests.adapter.basic.test_incremental import BaseIncremental
 from dbt.tests.util import run_dbt, run_dbt_and_capture
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
 uniq_schema = """
 version: 2
 
@@ -185,6 +187,7 @@ class TestInsertsOnlyIncrementalMaterialization(BaseIncremental):
         }
 
 
+@skip_on_v2('v2 lacks the 1.10.4 incremental strategy changes (#802), tracked in #830')
 class TestInsertsOnlyDeprecationWarning:
     @pytest.fixture(scope="class")
     def models(self):

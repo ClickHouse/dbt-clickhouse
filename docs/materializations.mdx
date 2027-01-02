@@ -64,12 +64,13 @@ There are hundreds of ClickHouse settings, and it's not always clear which is a 
 
 ### Column Configuration {#column-configuration}
 
-> **_NOTE:_** The column configuration options below require [model contracts](https://docs.getdbt.com/docs/collaborate/govern/model-contracts) to be enforced.
+> **_NOTE:_** The column configuration options below require [model contracts](https://docs.getdbt.com/docs/collaborate/govern/model-contracts) to be enforced. They're only applied consistently when the table is created. For incremental models, `on_schema_change` applies them to columns that it adds or whose data type changes, but it doesn't detect changes to, or removals of, the options themselves. To apply such a change to an existing table, run the model with `--full-refresh`.
 
 | Option | Description                                                                                                                                                | Default if any |
 |--------|------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------|
 | codec  | A string consisting of arguments passed to `CODEC()` in the column's DDL. For example: `codec: "Delta, ZSTD"` will be compiled as `CODEC(Delta, ZSTD)`.    |
 | ttl    | A string consisting of a [TTL (time-to-live) expression](/concepts/features/operations/delete/ttl) that defines a TTL rule in the column's DDL. For example: `ttl: ts + INTERVAL 1 DAY` will be compiled as `TTL ts + INTERVAL 1 DAY`. |
+| default | A SQL expression used as the column's `DEFAULT` value. For example: `default: 0` will be compiled as `DEFAULT 0`, and `default: "now()"` as `DEFAULT now()`. String, date and datetime literals must include their SQL quotes, for example `default: "'unknown'"`, `default: "'2024-01-01'"` or `default: "'2024-01-01 00:00:00'"`. |
 
 #### Example of schema configuration {#example-of-schema-configuration}
 
@@ -87,6 +88,9 @@ models:
       - name: x
         data_type: UInt8
         ttl: ts + INTERVAL 1 DAY
+      - name: status
+        data_type: String
+        default: "'unknown'"
 ```
 
 #### Adding complex types {#adding-complex-types}
@@ -129,6 +133,9 @@ Or config block (`models/<model_name>.sql`):
 ```python
 {{ config(materialized = "view") }}
 ```
+
+Switching a model from a table-based materialization (such as `table` or `incremental`) to `view` drops the existing table and its data.
+dbt only does this when run with `--full-refresh` (or the `full_refresh: true` model config), and fails otherwise.
 
 ## Materialization: table {#materialization-table}
 

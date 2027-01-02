@@ -16,6 +16,12 @@
 
 {% endmacro %}
 
+{% macro column_default_clause(column_name) -%}
+    {%- if config.get('contract').enforced -%}
+        {{ default_clause(model['columns'].get(column_name, {}).get('default')) }}
+    {%- endif -%}
+{%- endmacro %}
+
 {% macro column_codec_clause(column_name) -%}
     {%- if config.get('contract').enforced -%}
         {{ codec_clause(model['columns'].get(column_name, {}).get('codec')) }}
@@ -64,7 +70,7 @@
     {% set local_actions = [] %}
     {% set distributed_actions = [] %}
     {% for column in columns %}
-        {% set decl = command ~ ' `' ~ column.name ~ '` ' ~ column.data_type ~ ' ' ~ column_codec_clause(column.name) %}
+        {% set decl = command ~ ' `' ~ column.name ~ '` ' ~ column.data_type ~ ' ' ~ column_default_clause(column.name) ~ ' ' ~ column_codec_clause(column.name) %}
         {% do local_actions.append(decl ~ ' ' ~ column_ttl_clause(column.name)) %}
         {% do distributed_actions.append(decl) %}
     {% endfor %}

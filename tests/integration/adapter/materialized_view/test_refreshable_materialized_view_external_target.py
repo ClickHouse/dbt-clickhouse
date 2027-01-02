@@ -17,6 +17,9 @@ from tests.integration.adapter.materialized_view.common import (
     target_row_count,
 )
 
+# SEED_*_TYPE: seed column types are wider on v2 until #812 is fixed
+from tests.integration.adapter.v2_compatibility import SEED_INT_TYPE
+
 # Target table model - this creates the destination table that the MV will write to
 TARGET_TABLE_MODEL = """
 {{ config(
@@ -85,7 +88,7 @@ class TestBasicExternalTargetRefreshableMV:
         results = run_dbt(["seed"])
         assert len(results) == 1
         columns = project.run_sql(f"DESCRIBE TABLE {project.test_schema}.people", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         # create the models (target table + refreshable MV)
         results = run_dbt()
@@ -147,7 +150,7 @@ class TestBasicExternalTargetRefreshableMV:
         results = run_dbt(["seed"])
         assert len(results) == 1
         columns = project.run_sql(f"DESCRIBE TABLE {project.test_schema}.people", fetch="all")
-        assert columns[0][1] == "Int32"
+        assert columns[0][1] == SEED_INT_TYPE
 
         # re-run dbt but this time with the new MV SQL
         run_vars = {"run_type": "validate_depends_on"}

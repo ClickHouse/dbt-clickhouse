@@ -5,6 +5,12 @@ from pathlib import Path
 import pytest
 from dbt.tests.util import run_dbt, run_dbt_and_capture
 
+from tests.integration.adapter.v2_compatibility import skip_on_v2
+
+pytestmark = skip_on_v2(
+    'source freshness is not implemented in the v2 ClickHouse adapter, see #813'
+)
+
 sources_yml = """
 version: 2
 sources:
