@@ -2,6 +2,7 @@
 
 #### Breaking Changes
 * `on_schema_change` and `mv_on_schema_change` now treat adding or removing a column's `Nullable` or `LowCardinality` as a type change. The run fails with `fail` (the default for tables targeted by dbt-managed materialized views) and `append_new_columns`: cast the column to its existing type or run with `--full-refresh`. `sync_all_columns` fails when `Nullable` is removed without a defined `DEFAULT` ([#876](https://github.com/ClickHouse/dbt-clickhouse/pull/876)).
+* Projects with `cluster` set in the profile that store test failures (`store_failures`) now get the failures tables and views on every node of the cluster, also for tests on models with `disable_on_cluster`. To keep them on one node, set `disable_on_cluster: true` in the tests' config ([#849](https://github.com/ClickHouse/dbt-clickhouse/pull/849)).
 
 #### New Features
 * Contract columns accept a `default` property with a SQL expression for the ClickHouse column `DEFAULT` clause, for example `default: 0` or `default: "'unknown'"`. Like `codec` and `ttl`, it requires an enforced contract and is applied on `on_schema_change` column additions and modifications ([#877](https://github.com/ClickHouse/dbt-clickhouse/pull/877)).
@@ -20,6 +21,7 @@
 * Restore schema existence checks when a dbt package passes a logical database name that differs from the ClickHouse schema ([#834](https://github.com/ClickHouse/dbt-clickhouse/pull/834)).
 * A `primary_key` config that is only whitespace, as a string or as list entries, is now trimmed and treated as unset instead of rendering an invalid `PRIMARY KEY` clause ([#832](https://github.com/ClickHouse/dbt-clickhouse/pull/832)).
 * Column-level `codec` and `ttl` of models with an enforced contract are now applied to the `_local` table of distributed models on create and rebuild. For all models, `on_schema_change` now also applies them when adding or modifying a column, and no longer applies `codec` without an enforced contract, matching the documented requirement ([#741](https://github.com/ClickHouse/dbt-clickhouse/pull/741)).
+* When `cluster` is set in the profile, the tables and views that store test failures (`store_failures`) are now created `ON CLUSTER`, like models, and a test's `disable_on_cluster` config is respected. They were created on one node only, while the next run dropped them on every node ([#849](https://github.com/ClickHouse/dbt-clickhouse/pull/849)).
 
 ### Release [1.10.4], 2026-11-24
 
