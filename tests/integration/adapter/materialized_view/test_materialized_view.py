@@ -7,7 +7,7 @@ import json
 
 import pytest
 from dbt.adapters.clickhouse.query import quote_identifier
-from dbt.tests.util import check_relation_types, run_dbt
+from dbt.tests.util import check_relation_types, run_dbt, run_dbt_and_capture
 
 from tests.integration.adapter.materialized_view.common import (
     PEOPLE_SEED_CSV,
@@ -649,3 +649,106 @@ class TestCatchup:
 
         result = project.run_sql(f"select count(*) from {schema}.hackers", fetch="all")
         assert result[0][0] == 1
+
+
+# The target table settings come from a project variable, so a run can change them
+MV_SETTINGS_MODEL = """
+{{ config(
+       materialized='materialized_view',
+       engine=var('engine', 'MergeTree()'),
+       order_by='(id)',
+       settings=var('table_settings', {'index_granularity': 8192, 'merge_with_ttl_timeout': 3600})
+) }}
+select id, name, age
+from {{ source('raw', 'people') }}
+where department = 'engineering'
+"""
+
+
+def table_info(project, table):
+    return project.run_sql(
+        f"select engine_full, toString(uuid) from system.tables "
+        f"where database = '{project.test_schema}' and name = '{table}'",
+        fetch="one",
+    )
+
+
+def run_with_settings(table_settings, expect_pass=True, **extra_vars):
+    run_vars = {"table_settings": table_settings, **extra_vars}
+    return run_dbt(["run", "--vars", json.dumps(run_vars)], expect_pass=expect_pass)
+
+
+class TestMVTargetSettings:
+    """A run without --full-refresh applies the changed settings to the existing target table"""
+
+    @pytest.fixture(scope="class")
+    def seeds(self):
+        return {
+            "people.csv": PEOPLE_SEED_CSV,
+            "schema.yml": SEED_SCHEMA_YML,
+        }
+
+    @pytest.fixture(scope="class")
+    def models(self):
+        return {
+            "hackers_settings.sql": MV_SETTINGS_MODEL,
+            "hackers_mv.sql": MV_MODEL,
+        }
+
+    @pytest.fixture(autouse=True)
+    def initial_tables(self, project):
+        run_dbt(["seed"])
+        run_dbt(["run", "--full-refresh"])
+
+    def test_changed_setting_is_applied(self, project):
+        engine_before, uuid_before = table_info(project, "hackers_settings")
+        assert "merge_with_ttl_timeout = 3600" in engine_before
+
+        # index_granularity is readonly, an unchanged value is accepted
+        run_with_settings({"index_granularity": 8192, "merge_with_ttl_timeout": 7200})
+
+        engine_after, uuid_after = table_info(project, "hackers_settings")
+        assert "merge_with_ttl_timeout = 7200" in engine_after
+        # The run changed the settings of the table, it did not replace the table
+        assert uuid_after == uuid_before
+        schema = quote_identifier(project.test_schema)
+        assert (
+            project.run_sql(f"select count() from {schema}.hackers_settings", fetch="one")[0] == 3
+        )
+
+    def test_changed_readonly_setting_fails(self, project):
+        # ClickHouse refuses the ALTER with READONLY_SETTING. The test does not check the
+        # message: over HTTP, the client reports the error of an ON CLUSTER query as a
+        # broken connection
+        run_with_settings(
+            {"index_granularity": 4096, "merge_with_ttl_timeout": 3600}, expect_pass=False
+        )
+        assert "index_granularity = 8192" in table_info(project, "hackers_settings")[0]
+
+    def test_model_without_settings_sends_no_modify_setting(self, project):
+        _, log_output = run_dbt_and_capture(["--debug", "run", "--select", "hackers_mv"])
+        assert "modify setting" not in log_output.lower()
+
+
+class TestMVTargetSettingsNotMergeTree:
+    """Engines outside the MergeTree family do not support ALTER TABLE ... MODIFY SETTING"""
+
+    @pytest.fixture(scope="class")
+    def seeds(self):
+        return {
+            "people.csv": PEOPLE_SEED_CSV,
+            "schema.yml": SEED_SCHEMA_YML,
+        }
+
+    @pytest.fixture(scope="class")
+    def models(self):
+        return {"hackers_settings.sql": MV_SETTINGS_MODEL}
+
+    def test_log_target_settings_are_not_modified(self, project):
+        # Log accepts `disk` on create and refuses ALTER TABLE ... MODIFY SETTING with any value
+        log_vars = {"table_settings": {"disk": "default"}, "engine": "Log"}
+        run_dbt(["seed"])
+        run_dbt(["run", "--vars", json.dumps(log_vars)])
+
+        _, log_output = run_dbt_and_capture(["--debug", "run", "--vars", json.dumps(log_vars)])
+        assert "modify setting" not in log_output.lower()
